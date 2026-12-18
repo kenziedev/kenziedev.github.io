@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c1c28">
-<title>POT RUSH · 팟 러시 1.2</title>
-<meta name="description" content="빨강 10, 초록 20, 파랑 30. 칩을 먼저 보여주고 상대의 수를 읽으세요. AI·친구와 즐기는 클래식과 네 관문의 로그라이크.">
+<title>POT RUSH · 팟 러시 1.3</title>
+<meta name="description" content="빨강 10, 초록 20, 파랑 30. 투페어와 트리플로 연쇄 폭발을 노리세요. AI·친구와 즐기는 클래식과 네 관문의 로그라이크.">
 <link rel="icon" href="assets/avatars/panda-face.png">
 <link rel="stylesheet" href="game.css?v=610e8f92564f">
-<link rel="stylesheet" href="stage.css?v=0cdc0c2eaa34">
+<link rel="stylesheet" href="stage.css?v=a3a9051c2c88">
 <link rel="stylesheet" href="heat.css?v=2b3abab057e6">
 <link rel="stylesheet" href="album.css?v=cf257809ad06">
 <link rel="stylesheet" href="mood.css?v=a1037ed6af91">
@@ -16,6 +16,9 @@
 <link rel="stylesheet" href="modes.css?v=634200df09d5">
 <link rel="stylesheet" href="runs.css?v=5405cd714f67">
 <link rel="stylesheet" href="online.css?v=42b5b622308c">
+<link rel="stylesheet" href="classic.css?v=ceaea0f866a7">
+<link rel="stylesheet" href="chain-ui.css?v=4738953c090a">
+<link rel="stylesheet" href="deal.css?v=be8bc657e6d9">
 </head>
 <body>
 <header>
@@ -35,6 +38,7 @@
   <div id="rail" aria-hidden="true"><span>♦</span><span>♦</span><span>♦</span><span>♦</span></div>
   <section id="opponents" aria-label="다른 플레이어"></section>
   <button id="intel" type="button" title="이번 판의 규칙과 팟 예측" aria-label="이번 판의 규칙과 팟 예측"></button>
+  <div id="chainBar" hidden></div>
   <section id="table" aria-label="카드 팟">
     <div class="ornament" aria-hidden="true">♠<br>♥<br>♦<br>♣</div>
     <div id="pots"></div>
@@ -59,20 +63,23 @@
  <div id="content"></div>
 </dialog>
 <script src="table.js?v=50f8c7c81488"></script>
-<script src="rules.js?v=372e62057f31"></script>
-<script src="insight.js?v=211c697c3858"></script>
+<script src="rules.js?v=8725e484c142"></script>
+<script src="insight.js?v=954dc1bb4d6c"></script>
 <script src="art.js?v=6fb5f0f42420"></script>
 <script src="credits.js?v=f1a406598d9e"></script>
 <script src="heat.js?v=e21890d97a20"></script>
 <script src="pulse.js?v=c047b75b5f9d"></script>
 <script src="album.js?v=23a9ee674d98"></script>
 <script src="mood.js?v=ff09fc9b0d72"></script>
-<script src="stage.js?v=99db500ab430"></script>
-<script src="modes.js?v=c3455585b2e2"></script>
+<script src="stage.js?v=99b80bc9faac"></script>
+<script src="modes.js?v=11a51a60d91d"></script>
 <script src="runs.js?v=64eaa74538ff"></script>
-<script src="online.js?v=37fd930d3d80"></script>
-<script src="tactics.js?v=f541bb5cfccd"></script>
-<script src="network.js?v=4383aedf5777"></script>
-<script src="game.js?v=aa274d73f062"></script>
+<script src="online.js?v=9d672fdd37b6"></script>
+<script src="tactics.js?v=1a75349c1780"></script>
+<script src="network.js?v=2df257b7afa1"></script>
+<script src="classic.js?v=33ba59ac9ca5"></script>
+<script src="chain-ui.js?v=e97828fc2552"></script>
+<script src="deal.js?v=3fd6df71f85f"></script>
+<script src="game.js?v=f2b4a9bb2948"></script>
 </body>
 </html>

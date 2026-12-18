@@ -81,7 +81,7 @@ const Online=(()=>{
     const pendingErrors=errors;errors=0;
     // Keep only room metadata for the lobby. The game owns its own copy of
     // its private view; the raw network response never becomes global state.
-    const {game,frames,...meta}=data;
+    const {game,frames,myDeclaration,...meta}=data;
     room=meta;
     // Only public chip information belongs in the room panel. Never include
     // uncommitted choices or the private hand from the next frame.
@@ -122,7 +122,7 @@ const Online=(()=>{
     const ctrl=new AbortController();
     ctrl.passive=passive;flight=ctrl;
     if(!passive)busy(true);
-    const params={action,...extra};
+    const params={action,protocol:13,...extra};
     if(!auth)Object.assign(params,{code:seat.code,token:seat.token,match:room?.match??seat.match,after:room?after:seat.after||0});
     const timeout=setTimeout(()=>ctrl.abort(),leaving?4500:10500);
     let data,error;
@@ -169,7 +169,17 @@ const Online=(()=>{
     if(!room||!['lock','bid'].includes(action))return;
     if(room.submitted||room.phase!==(action==='lock'?'chip':'card'))return;
     const args={turn:room.turn,chip:selection.chip,pot:selection.pot};
-    if(action==='bid')Object.assign(args,{card:selection.card?.id,wait:!!selection.wait,power:!!selection.power});
+    if(action==='bid'||selection.chain){
+      args.card=selection.card?.id;
+      if(selection.second)args.second=selection.second.id;
+    }
+    // An ordinary chip always stays independent of the local preview.
+    // Only the declared pair and proof are intentionally revealed at lock.
+    if(action==='lock'&&selection.chain){
+      const {kind,pots,proof}=selection.chain;
+      args.chain={kind,pots,proof:proof.map(c=>c.id)};
+    }
+    if(action==='bid')Object.assign(args,{wait:!!selection.wait,power:!!selection.power});
     return request(action,args);
   }
   function leave(){
@@ -196,13 +206,13 @@ const Online=(()=>{
       '<div class="on-tabs options"><button id="onNew" class="opt" aria-pressed="true">방 만들기</button><button id="onFind" class="opt" aria-pressed="false">코드로 입장</button></div>'+
       '<form id="onForm" autocomplete="off">'+
         '<label class="on-field">닉네임<input id="onName" maxlength="7" placeholder="한글 · 영문 · 숫자 1~7자" autocomplete="off" spellcheck="false" required></label>'+
-        '<div id="onCreate"><h3>전체 인원</h3><div class="options" id="onSize">'+[4,5,6].map(n=>'<button class="opt" type="button" aria-pressed="'+(n===4)+'">'+n+'명</button>').join('')+'</div></div>'+
+        '<div id="onCreate" class="on-rules">'+chip(3)+' 4인전 · 손패 6장 · 매 턴 보충 · 연쇄 콤보</div>'+
         '<label class="on-field" id="onJoin" hidden>방 코드<input id="onCode" autocapitalize="characters" autocomplete="off" placeholder="코드 6자리" maxlength="6" spellcheck="false"></label>'+
         '<p class="on-sub" id="onDesc">두 명부터 시작할 수 있어요. 빈자리는 AI가 채워요.</p>'+
         '<button id="onGo" type="submit" class="action">방 만들기</button>'+
       '</form><button id="onClassic" class="textbtn">클래식으로 돌아가기</button>');
     $('onClassic').onclick=()=>Modes.classic();
-    let creating=true,n=4;
+    let creating=true;
     function tab(newRoom){
       creating=newRoom;$('onCreate').hidden=!creating;$('onJoin').hidden=creating;
       $('onNew').setAttribute('aria-pressed',String(creating));$('onFind').setAttribute('aria-pressed',String(!creating));
@@ -221,10 +231,6 @@ const Online=(()=>{
     }
     $('onNew').onclick=()=>tab(true);$('onFind').onclick=()=>tab(false);
     $('onCode').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-    const sizes=[...$('onSize').children];
-    sizes.forEach((btn,i)=>btn.onclick=()=>{
-      n=i+4;sizes.forEach(el=>el.setAttribute('aria-pressed',String(el===btn)));
-    });
     $('onForm').onsubmit=e=>{
       e.preventDefault();
       const name=$('onName').value.trim(),code=$('onCode').value.trim().toUpperCase();
@@ -232,7 +238,7 @@ const Online=(()=>{
       if(name==='나'||/^AI[1-6]$/i.test(name)){tell('게임에서 쓰는 이름이에요. 다른 닉네임을 골라 주세요.',true);$('onName').focus();return}
       if(!creating&&!validCode(code)){tell('방 코드 6자리를 확인해 주세요.',true);$('onCode').focus();return}
       if(!creating&&code===saved?.code&&name===saved.name)return request('poll',{},saved);
-      tell('연결 중…');request(creating?'create':'join',creating?{n,name}:{code,name});
+      tell('연결 중…');request(creating?'create':'join',creating?{n:4,name}:{code,name});
     };
     if(!allowSave)tell('이 탭에서 저장을 허용해야 새로고침 후 다시 연결돼요.');
   }
@@ -290,7 +296,8 @@ const Online=(()=>{
       (lobby?'<p class="on-sub">'+(local?'친구에게 서버의 LAN 주소와 방 코드를 알려 주세요.':'링크로 접속하면 코드가 입력돼요.')+'</p>':'')+
       '<div class="on-caption"><b>'+room.n+'인전</b><span>'+subtitle+'</span></div>'+
       '<div class="on-seats">'+seats+'</div>'+
-      '<div class="on-rules">'+chip(3)+' 칩 공개 · 페이크 · 후공 · 브레이크'+(lobby||room.reserve?' · 한 장 킵':'')+'</div>'+
+      '<div class="on-rules">'+chip(3)+(room.protocol===13?' 6장 시작 · 매 턴 1장 보충 · 연쇄 콤보':' 칩 공개 · 페이크 · 후공 · 브레이크'+(lobby||room.reserve?' · 한 장 킵':''))+'</div>'+
+      (room.phase==='card'&&g.mode==='online'&&!net?.revealing?openChains(claimsPublic()):'')+
       '<p class="on-sub">'+hint+'</p>'+
       '<div class="on-ops"><button class="minor" id="onLeave">나가기</button><button class="action" id="onPrimary" '+(enabled?'':'disabled')+'>'+primary+'</button></div>');
     $('onCopy').onclick=()=>copyInvite(false);

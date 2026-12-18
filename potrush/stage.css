@@ -203,3 +203,62 @@
   .playback{right:2vw;gap:8px}
   #lineup .playback button{padding:5px;font-size:12px}
 }
+/* Hide the size of the remaining hand until all submitted cards have flipped. */
+#game:has(#lineup.comboTable:not([hidden])) #opponents .mini{visibility:hidden}
+.bid .face.duo{isolation:isolate}
+.bid .duo .card:first-child{transform:translateX(23%) rotate(5deg) scale(.92);z-index:1}
+.bid .duo .card+.card{position:absolute;inset:0;transform:translateX(-23%) rotate(-5deg) scale(.92);z-index:0}
+.bid.now .face.duo{transform:none}
+.bid .duo+.chip{z-index:2}
+#marquee.pair{background:linear-gradient(90deg,#432332f7,#62293c,#432332f7)}
+#marquee .winfx{width:min(13%,68px);animation-iteration-count:1}
+#marquee.straight .winfx{filter:hue-rotate(145deg)}
+#row .duoCharge{position:absolute;top:23%;z-index:3;background:#064138;color:#9fffe8;font-size:clamp(11px,calc(13 * var(--u)),16px);font-weight:bold;white-space:nowrap;padding:2px 5px;box-shadow:0 2px #062727;border:1px solid #57dfc2;border-radius:3px;animation:duoCharge 1s ease-out both}
+@keyframes duoCharge{
+  0%{transform:translateY(25%) scale(.75);opacity:.5}
+  20%,76%{transform:translateY(-15%);opacity:1}
+  100%{transform:translateY(-60%);opacity:0}
+}
+@media(max-width:700px) and (orientation:portrait), (max-width:570px){
+  #lineup.comboTable #row{gap:2vw}
+  #lineup.comboTable #row .bid{width:21vw}
+}
+
+/* Public hand proof stays visibly separate from the two cards being placed. */
+#marquee.linkNotice{top:16%;min-width:0;width:max-content;max-width:98%;padding:9px 16px;gap:4px;background:#112236fa;box-shadow:inset 0 3px #ffe175,inset 0 -3px #aa6944}
+.linkCast,.linkCards{display:flex;align-items:center;justify-content:center;gap:9px}
+.linkCast{width:100%;font-size:clamp(14px,calc(18 * var(--u)),21px)}
+.linkCast strong{color:var(--gold);margin-right:auto}
+.linkCast em{color:var(--aqua);font-weight:700}
+.linkCast small{color:var(--muted);padding-left:8px;border-left:2px solid #557080}
+.linkCards{gap:3px}
+.linkCards .card{width:clamp(25px,calc(33 * var(--u)),48px)}
+.linkCards.kept .card{width:clamp(20px,calc(27 * var(--u)),40px)}
+#row .claimed .face{filter:drop-shadow(0 0 5px #ffd860)}
+#marquee.linked{background:linear-gradient(90deg,#46233aec,#51304a,#43223ced);box-shadow:inset 0 5px #ffe77c,inset 0 -5px #eb6b48}
+#marquee.linked.triple{background:linear-gradient(90deg,#18304bed,#2d3c6b,#18304bed);box-shadow:inset 0 5px #a4f8fa,inset 0 -5px #f47bdc}
+#marquee.linked.triple b{color:#fff9d2;text-shadow:2px 0 #dd48bf,-2px 0 #28cefb,0 4px #6932b6,0 7px #11203a}
+.linkHit,.linkBolt{pointer-events:none;z-index:8;color:#22182b;font-weight:bold;background:#ffe683;padding:.07em .35em;box-shadow:0 3px #a3573c,0 0 0 2px #332140;border-radius:3px;white-space:nowrap}
+.linkHit{position:absolute;top:12%;left:50%;transform:translate(-50%,-50%);font-size:clamp(14px,calc(22 * var(--u)),30px);animation:linkPop .73s both}
+.linkBolt{position:fixed;display:block;font:clamp(13px,calc(16 * var(--u)),22px)/1.5 Arcade}
+.chainBoom b{color:#eafffa;text-shadow:0 3px #7a45dd,0 5px #622491,0 8px #341343}
+.chainBoom strong{background:#8239b0;box-shadow:0 3px #322056}
+@keyframes linkPop{
+  0%,32%{opacity:0;transform:translate(-50%,10%) scale(.55)}
+  54%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}
+  70%,90%{opacity:1;transform:translate(-50%,-50%)}
+  100%{opacity:0;transform:translate(-50%,-80%)}
+}
+@media(max-width:560px){
+  #marquee.linkNotice{padding:6px 8px}
+  .linkCast{font-size:clamp(11px,3.2vw,15px);gap:1.25vw}
+  .linkCards{gap:1px}
+  .linkCards .card{width:6.2vw}
+  .linkCards.kept .card{width:5vw}
+  .linkCast small{padding-left:4px}
+}
+@media(max-height:510px){
+  #marquee.linkNotice{top:24%;padding-block:6px}
+  .linkCards .card{width:18px}
+  .linkCards.kept .card{width:16px}
+}

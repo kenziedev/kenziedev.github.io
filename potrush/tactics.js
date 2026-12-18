@@ -28,7 +28,7 @@ function modeHeader(){
   $('game').classList.toggle('final',finalTurn());
 }
 function eventTags(e){
-  const parts=[e.fake?potNames[e.announced]+'에서 페이크':'',e.wait?'후공':'',e.power?'브레이크':'',...(e.perkEffects||[])].filter(Boolean);
+  const parts=[comboLabel(e),e.bonus?'연쇄 +'+e.bonus:'',e.comboCharge?'충전 +1':'',e.fake?potNames[e.announced]+'에서 페이크':'',e.wait?'후공':'',e.power?'브레이크':'',...(e.perkEffects||[])].filter(Boolean);
   return parts.length?'<small class="moveTag">'+parts.join(' · ')+'</small>':'';
 }
 const bolt=()=>'<svg class="icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M7 0h7v2h-2v3h-2v1h5v2h-2v2h-2v2H9v2H7v2H4v-3h1v-3h1V9H1V7h2V4h2V2h2z"/></svg>';
@@ -50,7 +50,7 @@ function brakeAmount(){
   const s=selection,max=g.players[0].perks.includes('cool')?5:3;
   if(!s.card||s.pot===null)return max;
   if(!s.card.value)return 0;
-  return Math.min(max,Rush.preview(g,{seat:0,...s,power:false}).add);
+  return Math.min(max,Rush.preview(g,{seat:0,...s,power:false,bonus:0}).add);
 }
 function brakeUseful(){return brakeAmount()>0}
 function toggleBrake(){
@@ -107,6 +107,7 @@ function paths(){
 function renderIntel(){
   const bar=$('intel');
   if(!bar)return;
+  renderChainBar();
   const p=g.players[0],special=g.special;
   let info='',name=isRun()?Runs.label(g):Modes.label(g.mode);
   if(g.mode==='online'){
@@ -123,6 +124,7 @@ function renderIntel(){
     info=g.special?.id==='magnet'&&g.special.pot===g.locked[0].pot?'자석 팟 · 레인보우 선공 없음':'★ 유지 시 선공 · 이동하면 일반 순서';
   }else if(g.options.powers)info=Rush.heroes[p.hero].name+' · '+Rush.heroes[p.hero].desc;
   else if(g.turn===4&&g.options.wait&&p.chips[0]!==3)info='WAIT로 다른 사람 뒤에 놓을 수 있어요';
+  else if(g.options.refill&&g.turn===4)info=g.round===1?'남은 패를 모두 유지하고 한 장 보충':'마지막 턴 · 남은 패는 버려요';
   else if(g.options.reserve&&g.turn===4)info=g.round===1?'남긴 한 장은 다음 라운드로':'남긴 한 장은 버려요';
   else if(!g.history.length&&!g.locked)info='가져간 카드가 가장 적으면 승리';
   else {
@@ -133,6 +135,20 @@ function renderIntel(){
     info=special?potNames[special.pot]+' · '+Rush.traits[special.id].name:'칩 우선순위에 따라 공개 중';
   }
   if(['end','break'].includes(g.phase))info=g.phase==='end'?'게임 종료':'1라운드 종료';
+  if(g.options.combo&&g.phase==='bet'){
+    name=p.comboUsed?'콤보 소진':'콤보 1회';
+    if(selection.second)info=comboLabel(selection)+' · 순서 '+cardName(selection.card)+' · 합 '+(selection.card.value+selection.second.value);
+    else if(!p.comboUsed&&selection.card&&partners(selection.card).length)info='테두리 카드를 더 누르면 콤보';
+    else if(!g.history.length&&!g.locked&&!p.comboUsed&&p.hand.some(c=>partners(c).length))info='표시된 두 장을 눌러 콤보';
+  }else if(g.options.refill&&g.phase==='bet')name='한 장 보충';
+  const links=claimsPublic();
+  if(g.phase==='bet'&&g.carried?.some(Boolean)){
+    info='이월된 연쇄는 이번 턴까지';
+  }
+  if(links.length){
+    name='연쇄 '+links.length+'건';
+    info=links.length===1?names[links[0].seat]+' '+comboLabel(links[0])+' → '+bonusDest(links[0].chain)+' +2':'팟마다 첫 제출에만 적용';
+  }
   bar.innerHTML='<b>'+name+'</b><span class="hint">'+info+'</span>'+icon('help');
 }
 function showIntel(){
@@ -147,10 +163,11 @@ function showIntel(){
   const sketch='<h3>'+(g.locked?'다음 턴의 상대 칩':'상대가 보유한 칩')+'</h3>'+rows.map(x=>'<div class="pathRow">'+avatar(x.seat)+'<b>'+names[x.seat]+'</b>'+x.remaining.map(k=>chip(k)).join('')+
     '<small>'+(x.remaining.length===1?(x.remaining[0]===3?'팟 자유':potNames[x.remaining[0]]+' 확정'):'')+'</small></div>').join('')+
     '<p>레인보우는 어느 팟이든 갈 수 있어요. 표시한 숫자는 해당 팟에 올 수 있는 상대 수예요. 마지막 턴에는 남은 칩 색별 인원을 표시해요.</p>';
+  const readiness=g.options.combo&&g.phase==='bet'?'<div class="drawSummary">'+g.players.map(p=>'<span>'+names[p.seat]+' '+(p.comboUsed?'사용함':'<b>1회</b>')+'</span>').join('')+'</div>':'';
   const note=special?'<div class="goal">'+potNames[special.pot]+' 팟 · '+Rush.traits[special.id].name+'</div><p>'+Rush.traits[special.id].desc+'</p>':'';
-  openModal('intel','이번 판 · '+(isRun()?Runs.label(g):Modes.label(g.mode)),(isRun()?'<p>통과 목표 <b>'+goalLabel()+'</b> · 현재 '+Rush.rank(g,0)+'위</p>':'')+note+extras+ability+
+  openModal('intel','이번 판 · '+(isRun()?Runs.label(g):Modes.label(g.mode)),(isRun()?'<p>통과 목표 <b>'+goalLabel()+'</b> · 현재 '+Rush.rank(g,0)+'위</p>':'')+openChains(claimsPublic())+readiness+note+extras+ability+(g.options.combo?comboHelp():'')+
     (g.phase==='bet'&&!(g.locked&&g.turn===4)?sketch:'')+'<h3>적용 규칙</h3><p>'+
-    (Object.keys(variation).filter(k=>g.options[k]).map(k=>'<b>'+variation[k][0]+'</b> · '+variation[k][1]).join('<br>')||'클래식 기본 규칙')+
+    (Object.keys(variation).filter(k=>g.options[k]&&!(k==='reserve'&&g.options.refill)).map(k=>'<b>'+variation[k][0]+'</b> · '+variation[k][1]).join('<br>')||'클래식 기본 규칙')+
     '</p><button class="action" id="intelDone">계속하기</button>');
   $('intelDone').onclick=()=>dialog.close();
 }

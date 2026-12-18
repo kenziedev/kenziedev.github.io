@@ -1,0 +1,29 @@
+/* The deal shares the table's coordinate system. It never owns a turn. */
+#dealLayer{position:absolute;inset:0;pointer-events:none;z-index:5}
+#dealLayer .dealStack,#dealLayer .dealFlight{position:absolute;top:0;left:0;width:var(--dw);aspect-ratio:7/10;transform-origin:center}
+#dealLayer .dealStack{filter:drop-shadow(1px 5px 3px #011323a8)}
+#dealLayer .card{position:absolute;inset:0;width:100%;height:100%;border-radius:5%}
+.dealStack .back:first-child{
+  box-shadow:0 1px #162940,0 3px #faf6de,0 4px #122137,0 6px #d1dadd,0 7px #0a2135,0 9px #a2b8c8,0 11px #061725
+}
+.dealStack .back:last-child{transform:translateY(-3px)}
+#dealLayer .dealFlight{perspective:500px;filter:drop-shadow(1px 5px 2px #02132590)}
+.dealFlip{position:absolute;inset:0;transform-style:preserve-3d}
+#dealLayer .dealFlip .card{-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.dealFlip .card+.card{transform:rotateY(180deg)}
+.dealPending{visibility:hidden}
+#game.dealStart #table{opacity:.32}
+#game.dealStart #ticker{opacity:0}
+#game.dealStart #chainBar,#game.dealStart #controls{opacity:.45}
+#dealSkip{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;display:flex;align-items:center;gap:11px;
+  padding:8px 14px;border-radius:5px;background:#0d2736;box-shadow:0 3px #031827,inset 0 2px #305465;
+  font:bold clamp(13px,calc(16 * var(--u)),18px)/1.3 Galmuri,monospace}
+#dealSkip b{color:var(--gold)}
+#dealSkip span{border-left:2px solid #365363;padding-left:11px;display:flex;align-items:center;gap:5px;color:#c4dce3}
+#dealSkip svg{color:var(--aqua)}
+/* Narrow tables normally omit the rack. Show the cards in the avatar's spot
+   during the opening sweep without reflowing the opponent names or chips. */
+#opponents .dealFan .portrait{opacity:.13}
+#game #opponents .bot.dealFan .mini{position:absolute;display:flex;left:var(--fanX);top:var(--fanY);width:0;height:0;margin:0}
+#game #opponents .bot.dealFan .mini .card{width:var(--fanW)}
+@media(prefers-reduced-motion:reduce){#dealLayer{display:none}}

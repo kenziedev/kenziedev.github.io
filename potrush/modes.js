@@ -2,7 +2,7 @@
 // Keep the two game modes distinct from the choice of who sits at a classic table.
 const Modes=(()=>{
   const label=mode=>mode==='rogue'?'로그라이크':'클래식';
-  const defaults=()=>({blind:true,wait:true,fake:true,gauge:true,reserve:true});
+  const defaults=()=>({blind:true,wait:true,fake:true,gauge:true,reserve:true,refill:true,combo:true,chain:true});
   const offline=()=>!!window.RUSH_FILES||!/^https?:$/.test(location.protocol);
   function row(id,title,values,chosen){
     return '<div class="md-row"><span>'+title+'</span><div class="md-picks" role="group" aria-label="'+title+'" id="md-'+id+'">'+
@@ -55,7 +55,7 @@ const Modes=(()=>{
     openModal('modes','게임 모드','<div class="md-picker">'+
       (start?'<div class="md-wordmark" tabindex="-1" aria-label="팟 러시">POT <em>RUSH</em></div><div class="md-tagline">두 라운드 동안 카드를 가장 적게 가져가면 승리!</div>':'')+
       '<div class="md-list">'+
-      tile('classic',tableArt(),'상대의 칩을 읽고<br>팟을 넘기세요',cardText,active&&g.mode==='classic')+
+      tile('classic',tableArt(),'족보를 모아<br>연쇄 폭발을 노려요',cardText,active&&g.mode==='classic')+
       tile('rogue',journeyArt(),'강화를 골라<br>네 관문에 도전',rogue,active&&g.mode==='rogue')+
       '</div>'+(start?'':speedRow())+'</div>');
     dialog.classList.toggle('md-welcome',start);
@@ -66,19 +66,22 @@ const Modes=(()=>{
   }
   function classic(){
     if(Online.active())return Online.open();
-    let n=[4,5,6].includes(prefs.n)?prefs.n:4,level=[0,1,2].includes(prefs.level)?prefs.level:1;
+    let level=[0,1,2].includes(prefs.level)?prefs.level:1;
     const invitation=offline()?'':'<button id="md-friend" class="md-friend">'+
       '<span class="md-friends" aria-hidden="true">'+heroFace('cat')+heroFace('frog')+'</span>'+
       '<span><b>친구 대전</b><small>'+Online.info()+'</small></span>'+icon('people')+'</button>';
-    openModal('classic','클래식','<div class="md-config">'+
-      '<div class="md-ruleline">'+chip(3)+'<span>5장 중 4장을 내고, 남은 한 장은 2라운드로 가져가요.</span></div>'+
-      '<div class="md-solo">'+row('count','참가 인원',['4명','5명','6명'],n-4)+row('level','AI 난이도',levels,level)+speedRow()+
+    openModal('classic','클래식 · 4인전','<div class="md-config">'+
+      '<div class="md-ruleline">'+chip(3)+'<span><b>6장 시작 · 매 턴 1장 보충</b><br>라운드마다 한 번, 두 장을 함께 낼 수 있어요.</span></div>'+
+      '<div class="comboExamples" aria-label="칩 공개 전에 예약하는 연쇄">'+
+      '<div><span class="examples">'+[3,16,8,21].map(c=>card(Rush.deck[c])).join('')+'</span><span><strong>투페어</strong><small>다른 한 곳 +2</small></span></div>'+
+      '<div><span class="examples">'+[5,18,31].map(c=>card(Rush.deck[c])).join('')+'</span><span><strong>트리플</strong><small>다른 두 곳 +2</small></span></div></div>'+
+      '<div class="md-solo">'+row('level','AI 난이도',levels,level)+speedRow()+
       '<button id="md-start" class="action">AI전 시작</button></div>'+invitation+
       '<button id="md-home" class="textbtn">모드 목록</button></div>');
-    pick('count',i=>{n=i+4});pick('level',i=>{level=i});pick('pace',i=>changeSpeed([1,2,4][i]));
+    pick('level',i=>{level=i});pick('pace',i=>changeSpeed([1,2,4][i]));
     $('md-home').onclick=()=>open();
     if($('md-friend'))$('md-friend').onclick=()=>{sound(6);Online.open()};
-    $('md-start').onclick=()=>{sound(0);launchMatch({mode:'classic',n,level,options:defaults()})};
+    $('md-start').onclick=()=>{sound(0);launchMatch({mode:'classic',n:4,level,options:defaults()})};
   }
   return {open,classic,label,defaults};
 })();

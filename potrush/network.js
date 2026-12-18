@@ -6,11 +6,11 @@ const networkTurn=frame=>(frame.round-1)*4+frame.turn;
 function netBusy(){
   return !!net&&(net.lobby||net.pending||net.data.submitted||!!net.revealing);
 }
-// During chip submission only the local hand is editable. The server
-// receives a card ID later, on a separate, explicit bid.
+// Ordinary previews remain local and editable. A disclosed pair is already
+// committed, even while the room is waiting for the last player's chip.
 function canPreviewWhileWaiting(){
   return !!net?.data&&!net.revealing&&net.data.phase==='chip'&&
-    (net.pending||net.data.submitted)&&g.phase==='bet'&&needLock();
+    (net.pending||net.data.submitted)&&!net.data.myDeclaration&&!selection?.chain&&g.phase==='bet'&&needLock();
 }
 function onlineHuman(seat){
   return !!net?.data?.humans[seat];
@@ -39,6 +39,7 @@ function clearOnlineTable(){
 function onlineLobby(){
   clearOnlineTable();
   net={lobby:true};
+  $('chainBar').hidden=true;$('intel').hidden=false;
   $('intel').textContent='친구 대전 · 대기실 열기';
   $('commit').disabled=true;
   for(const id of ['hand','chips','tactics','lineup'])$(id).inert=true;
@@ -52,6 +53,14 @@ function renderNetStatus(){
   const el=$('netStatus'),d=net?.data;
   if(!el||!d)return;
   const left=Math.max(0,Math.ceil((d.deadline-Date.now())/1000));
+  // The declaration buttons replace the usual status strip. Keep a live
+  // timer and room link in the same place when a declaration is available.
+  const clock=$('intel').hidden&&$('chainBar').querySelector('.linkInfo');
+  if(clock){
+    clock.textContent=left?left+'초':'…';
+    clock.setAttribute('aria-label','대전 정보 · '+left+'초 남음');
+    clock.classList.toggle('urgent',left<=10);
+  }
   let label;
   if(net.revealing)label='카드 공개 중';
   else if(d.phase==='end')label='대전 종료';
@@ -84,7 +93,7 @@ function renderNetState(){
     const s=selection;
     let text='카드를 미리 고를 수 있어요.';
     if(s.card){
-      text='<b>'+cardName(s.card)+'</b>';
+      text='<b>'+handName(s)+'</b>';
       if(s.pot!==null)text+=' · '+potNames[s.pot]+' 팟 '+previewText(s);
       else{
         // A reconnected seat does not receive its hidden target before reveal.
@@ -95,8 +104,11 @@ function renderNetState(){
       text+='<span class="nextHand">나만 보는 선택 · 변경 가능</span>';
     }
     message(net.pending?'칩 전송 중':'상대 칩 대기',text);
+  }else if(needLock()){
+    const declaration=net.data.myDeclaration||selection;
+    message(net.pending?'족보 전송 중':'상대 칩 대기',comboLabel(declaration)+' · '+handName(declaration)+' 확정');
   }else if(net.pending)message('카드 전송 중','선택을 확인하고 있어요.');
-  else message('카드 확정',(selection.card?'<b>'+cardName(selection.card)+'</b> · ':'')+
+  else message('카드 확정',(selection.card?'<b>'+handName(selection)+'</b> · ':'')+
     '상대 <b>'+(net.data.needed-net.data.ready)+'명</b>의 카드를 기다려요.');
 }
 function sendOnline(){
@@ -153,8 +165,9 @@ function presentOnline(recapMine=''){
   }
   // net.step belongs to this room and match. A new turn, reconnect,
   // replay or rematch must never pick a card on the player's behalf.
-  const previewId=d.phase==='card'&&!d.submitted&&net.step===d.turn+':chip'&&!net.revealing
-    ?selection.card?.id:undefined;
+  const keepPreview=d.phase==='card'&&!d.submitted&&net.step===d.turn+':chip'&&!net.revealing;
+  const previewId=keepPreview?selection.card?.id:undefined;
+  const secondId=keepPreview?selection.second?.id:undefined;
   net.step=d.turn+':'+d.phase;
   g=d.game;g.mode='online';
   if(d.phase==='end'){
@@ -165,11 +178,17 @@ function presentOnline(recapMine=''){
     endBoard();
     return;
   }
-  beginBet(previewId);
-  if(d.phase==='card')Pulse.play('lock');
+  beginBet(previewId,secondId,!d.resumed);
+  if(d.myDeclaration){
+    const {card,second,pot,chip,chain}=d.myDeclaration;
+    const inHand=c=>g.players[0].hand.find(a=>a.id===c.id);
+    Object.assign(selection,{card:inHand(card),second:inHand(second),chip,pot,chain});
+    refresh();
+  }
+  if(d.phase==='card'){Pulse.play('lock');showLinkedChips()}
   if(recapMine&&d.phase==='chip'&&!d.submitted){
     const nextRound=d.turn===5;
-    if(nextRound)banner('rise','ROUND 2',g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
+    if(nextRound)banner('rise','ROUND 2',g.options.refill?'남은 패 유지 · 1장 보충 · 콤보 회복':g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
     message(recapMine,nextRound?'2라운드 시작 · 칩을 고르세요.':'다음 칩을 고르세요.');
   }
 }
