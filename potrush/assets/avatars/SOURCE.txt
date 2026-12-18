@@ -1,0 +1,12 @@
+Pixel avatars by Pixnote Pixels
+https://pixnote.net/en/pixels/genre/kawaii/
+CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Each unmodified 16x16 transparent PNG was downloaded from the corresponding Pixnote asset page.
+bat-cute.png   https://pixnote.net/en/pixels/bat-cute/
+cat-face.png   https://pixnote.net/en/pixels/cat-face/
+frog.png   https://pixnote.net/en/pixels/frog/
+ghost-cute.png   https://pixnote.net/en/pixels/ghost-cute/
+octopus-cute.png   https://pixnote.net/en/pixels/octopus-cute/
+panda-face.png https://pixnote.net/en/pixels/panda-face/

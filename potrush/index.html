@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1c28">
+<title>POT RUSH · 팟 러시 1.2</title>
+<meta name="description" content="빨강 10, 초록 20, 파랑 30. 칩을 먼저 보여주고 상대의 수를 읽으세요. AI·친구와 즐기는 클래식과 네 관문의 로그라이크.">
+<link rel="icon" href="assets/avatars/panda-face.png">
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="stage.css">
+<link rel="stylesheet" href="heat.css">
+<link rel="stylesheet" href="album.css">
+<link rel="stylesheet" href="mood.css">
+<link rel="stylesheet" href="tactics.css">
+<link rel="stylesheet" href="modes.css">
+<link rel="stylesheet" href="runs.css">
+<link rel="stylesheet" href="online.css">
+</head>
+<body>
+<header>
+  <div class="brand" aria-label="팟 러시"><i id="logo"></i><h1>POT <em>RUSH</em></h1></div>
+  <div class="match"><div>라운드 <b id="round">1</b><span>/ 2</span></div><div>턴 <b id="turn">1</b><span>/ 4</span></div></div>
+  <nav>
+    <button id="settings" class="key" title="모드와 게임 설정" aria-label="모드와 게임 설정"><i data-icon="people"></i><span id="count">4인전</span><i data-icon="down"></i></button>
+    <button id="collection" class="key" title="전적과 수집품" aria-label="전적과 수집품"><i data-icon="crown"></i><span class="albumLabel">수집</span></button>
+    <button id="help" class="key" aria-label="게임 방법" title="게임 방법"><i data-icon="help"></i><span class="wide">게임 방법</span></button>
+    <button id="history" class="key" title="턴 기록" aria-label="턴 기록"><i data-icon="history"></i></button>
+    <button id="audio" class="key" title="소리 설정" aria-label="소리 설정"><i data-icon="audio"></i></button>
+  </nav>
+</header>
+<main id="game">
+  <canvas width="320" height="180" id="swirl" aria-hidden="true"></canvas>
+  <div id="baize" aria-hidden="true"></div>
+  <div id="rail" aria-hidden="true"><span>♦</span><span>♦</span><span>♦</span><span>♦</span></div>
+  <section id="opponents" aria-label="다른 플레이어"></section>
+  <button id="intel" type="button" title="이번 판의 규칙과 팟 예측" aria-label="이번 판의 규칙과 팟 예측"></button>
+  <section id="table" aria-label="카드 팟">
+    <div class="ornament" aria-hidden="true">♠<br>♥<br>♦<br>♣</div>
+    <div id="pots"></div>
+    <div class="ornament" aria-hidden="true">♣<br>♦<br>♥<br>♠</div>
+  </section>
+  <section id="ticker" aria-label="현재 진행"><span id="phase"></span><div id="message" role="status" aria-live="polite"></div></section>
+  <section id="bottom">
+    <div id="player"></div>
+    <div id="hand" aria-label="내 손패"></div>
+    <div id="controls">
+      <div id="tactics" hidden></div>
+      <div id="chips" aria-label="사용할 칩"></div>
+      <button id="commit" class="action">베팅하기</button>
+    </div>
+    <div id="lineup" hidden></div>
+  </section>
+  <aside id="spot" hidden aria-hidden="true"></aside>
+  <div id="marquee" hidden role="status"></div>
+</main>
+<dialog id="modal" aria-labelledby="modaltitle">
+ <div class="modalhead"><h2 id="modaltitle"></h2><button id="close" aria-label="닫기"><i data-icon="close"></i></button></div>
+ <div id="content"></div>
+</dialog>
+<script src="table.js"></script>
+<script src="rules.js"></script>
+<script src="insight.js"></script>
+<script src="art.js"></script>
+<script src="credits.js"></script>
+<script src="heat.js"></script>
+<script src="pulse.js"></script>
+<script src="album.js"></script>
+<script src="mood.js"></script>
+<script src="stage.js"></script>
+<script src="modes.js"></script>
+<script src="runs.js"></script>
+<script src="online.js"></script>
+<script src="tactics.js"></script>
+<script src="network.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

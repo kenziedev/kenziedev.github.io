@@ -1,0 +1,82 @@
+/* Heat layers share the pot's stacking context, behind its labels and top card. */
+.pot .heat-layer {
+  position:absolute;
+  z-index:-1;
+  left:50%;
+  top:47.9167%;
+  transform:translate(-50%,-50%);
+  height:auto;
+  pointer-events:none;
+  image-rendering:pixelated;
+}
+.pot[data-heat="warm"] .rim {
+  filter:drop-shadow(0 0 calc(6 * var(--u)) var(--color));
+}
+.pot[data-heat="hot"] .rim {
+  filter:drop-shadow(0 0 calc(9 * var(--u)) #ffa337c9);
+}
+.pot[data-heat="critical"] .rim {
+  filter:drop-shadow(0 0 calc(12 * var(--u)) #ff5d2d);
+  animation:heat-throb 1.3s steps(6,end) infinite;
+}
+.pot .heat-left {
+  position:absolute;
+  left:50%;
+  top:1.5%;
+  transform:translateX(-50%);
+  font:bold clamp(11px,calc(15 * var(--u)),21px)/1.25 Galmuri,monospace;
+  white-space:nowrap;
+  color:#45210e;
+  background:#ffdc69;
+  border-radius:3px;
+  padding:2px 8px 3px;
+  box-shadow:inset 0 2px #ffefaa,inset 0 -2px #df8537,0 0 0 2px #301923,0 3px #301923;
+  pointer-events:none;
+}
+.pot[data-heat="critical"] .heat-left {
+  color:#fffbea;
+  background:#a82538;
+  box-shadow:inset 0 2px #ff7952,inset 0 -2px #671e3a,0 0 0 2px #2c1726,0 3px #2c1726;
+}
+.pot.focused {
+  transform:scale(1.045);
+}
+.pot.focused .rim {
+  filter:drop-shadow(0 0 2px #fff9d3) drop-shadow(0 0 calc(13 * var(--u)) #ffbd41);
+  animation:none;
+}
+.pot.overload .rim {
+  filter:drop-shadow(0 0 4px #ffe298) drop-shadow(0 0 calc(17 * var(--u)) #ff3d28);
+  animation:none;
+}
+.pot.overload .value span {
+  color:#fff2b6;
+  text-shadow:0 3px #c12829,0 5px #531321,0 0 12px #ff4127;
+}
+.pot.heat-impact {animation:heat-impact var(--shock-time) steps(2,end) both}
+@keyframes heat-throb {
+  0%,52%,100% {filter:drop-shadow(0 0 calc(6 * var(--u)) #ff6825ad)}
+  22%,72% {filter:drop-shadow(0 0 calc(14 * var(--u)) #ff552c)}
+  18%,70% {translate:-1px 0}
+  26%,76% {translate:1px 0}
+  35%,86% {translate:0 0}
+}
+@keyframes heat-impact {
+  0% {transform:scale(.96)}
+  14% {transform:translate(-2%,1%) rotate(-3deg) scale(1.06)}
+  35% {transform:translate(2%,-1%) rotate(2deg)}
+  58% {transform:translate(-1%,1%) rotate(-1deg)}
+  78% {transform:translate(1%,0)}
+  100% {transform:none}
+}
+@media(max-width:700px),(max-height:610px) {
+  .pot .heat-left {
+    top:0;
+    font-size:clamp(10px,2.75vw,13px);
+    padding:1px 5px 2px;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .pot.focused {transform:none}
+  .pot[data-heat="critical"] .rim,.pot.heat-impact {animation:none}
+}

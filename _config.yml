@@ -123,6 +123,7 @@ pwa:
     deny_paths:
       - "/srpg"
       - "/cal"
+      - "/potrush"
       # - "/example"  # URLs match `<SITE_URL>/example/*` will not be cached by the PWA
 
 paginate: 10

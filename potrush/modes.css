@@ -1,0 +1,88 @@
+/* Two destinations. The classic table holds both AI and player seats. */
+#modal:is([data-panel=modes],[data-panel=classic]){width:min(606px,94vw)}
+#modal[data-panel=classic]{width:min(494px,94vw)}
+#modal:is([data-panel=modes],[data-panel=classic]) #content{padding:20px;background:radial-gradient(ellipse at top,#233e53,#112435 90%)}
+#modal.md-welcome{border:0;outline:0;box-shadow:none;background:transparent;overflow:visible}
+#modal.md-welcome::backdrop{background:radial-gradient(ellipse,#082732df,#030e1af5)}
+#modal.md-welcome .modalhead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+#modal.md-welcome #close{display:none}
+#modal.md-welcome #content{background:transparent;max-height:94dvh;padding-block:20px 28px}
+.md-wordmark{outline:0;text-align:center;font:clamp(26px,5.4vw,43px)/1.15 Arcade,monospace;letter-spacing:-2px;color:#fff9e9;text-shadow:0 4px #b78367,0 8px #061322}
+.md-wordmark em{color:var(--gold);text-shadow:0 4px #cf6838,0 8px #061322}
+.md-tagline{margin:22px 0 26px;text-align:center;font-size:16px;color:#e3f6ef;text-shadow:0 2px #081424}
+.md-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.md-classic{--lit:#9ffee1;--face:#124746;--dark:#082c33;--line:#46bb9c;--shadow:#0b564f}
+.md-rogue{--lit:#ffde8e;--face:#3d3561;--dark:#211c42;--line:#9a86d1;--shadow:#433068}
+.md-tile{
+  display:flex;flex-direction:column;align-items:stretch;position:relative;isolation:isolate;
+  padding:5px;background:var(--face);border:3px solid var(--line);border-radius:9px;
+  box-shadow:0 0 0 3px #061421,0 5px var(--shadow),0 8px #061421,inset 0 2px #fff3,inset 0 -3px #0003;
+  transition:transform .12s ease-out;
+}
+.md-tile:focus-visible{outline-offset:6px}
+.md-tile[aria-current=true]{border-color:var(--lit)}
+.md-art{position:relative;display:block;aspect-ratio:2;overflow:hidden;border-radius:3px 3px 0 0;box-shadow:inset 0 0 0 2px #0b193455}
+.md-rogue .md-art{background:linear-gradient(#352760,#98549d 44%,#f6927f 76%,#eeaf78)}
+.md-classic .md-art{background:radial-gradient(#a4ffe630 1px,transparent 1px) 0 0/7px 7px,radial-gradient(ellipse at bottom,#1c9f77,#0a3b41)}
+.md-art>svg{position:absolute;width:100%;height:100%;inset:0}
+.md-hand,.md-chips{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.md-hand .card{width:20%;position:absolute;filter:drop-shadow(0 3px #00182299);transform:translate(-67%,4%) rotate(-19deg)}
+.md-hand .card:nth-child(2){transform:translate(-12%,-8%) rotate(-3deg)}
+.md-hand .card:nth-child(3){transform:translate(44%,2%) rotate(15deg)}
+.md-chips{transform:translate(23%,23%)}
+.md-chips .chip{width:13%;position:absolute;filter:drop-shadow(0 3px #00182299)}
+.md-chips .chip:first-child{transform:translate(24%,-42%)}.md-chips .chip:nth-child(2){transform:translate(67%,8%)}
+.md-chips .chip:last-child{transform:translate(-22%,10%);width:15%}
+.md-copy{display:flex;flex-direction:column;align-items:center;flex:1;gap:8px;padding:17px 9px 13px;background:linear-gradient(var(--face),var(--dark))}
+.md-copy b{font-size:25px;color:var(--lit);line-height:1.3;text-shadow:0 3px #051326}
+.md-copy>span{color:#e4edf2;font-size:16px;line-height:1.5}
+.md-copy strong{font-size:15px;margin-top:6px;background:#06162385;box-shadow:0 2px #ffffff1f;color:var(--lit);padding:7px 13px;clip-path:var(--px)}
+.md-list+.md-row{margin-top:24px}
+.md-row,.md-picks,.md-ruleline,.md-friend,.md-friends{display:flex;align-items:center;gap:10px}
+.md-row{justify-content:space-between;padding:6px 9px 6px 14px;min-height:52px;background:#0b2030;border-radius:4px}
+.md-row+.md-row{margin-top:5px}
+.md-row>span{font-size:16px;font-weight:bold;color:#daedee;flex-shrink:0}
+.md-picks{flex:1;max-width:305px;gap:6px}
+.md-picks button{flex:1;white-space:nowrap;min-width:0;min-height:40px;line-height:1.2;font-weight:bold;background:#2a475b;color:#dfeeed;font-size:15px;border-radius:4px;box-shadow:inset 0 2px #426078,inset 0 -3px #162b3b,0 2px #091623}
+.md-picks button[aria-pressed=true]{background:#15685d;color:var(--cream);box-shadow:inset 0 0 0 2px var(--aqua),inset 0 -5px #114438,0 2px #061823}
+.md-ruleline{color:#d5ecee;font-size:15px;padding:0 4px 15px;line-height:1.5}
+.md-ruleline .chip{width:32px}
+#content .md-solo .action{margin:16px 0 4px}
+.md-friend{margin-top:18px;width:100%;min-height:78px;padding:10px 18px;border:2px solid #47bead;background:#154d50;box-shadow:inset 0 2px #ffffff20,inset 0 -5px #0c333b,0 0 0 3px #071724,0 5px #071724;border-radius:6px;text-align:left;gap:17px}
+.md-friend .avatar{width:36px;filter:drop-shadow(0 2px #081322)}
+.md-friend .avatar+.avatar{margin-left:-14px;margin-top:7px}
+.md-friend b{color:var(--aqua);font-size:18px}
+.md-friend small{display:block;color:#d5edeb;font-size:14px}
+.md-friend .icon{margin-left:auto;color:#9fe9d9;font-size:22px}
+.md-config .textbtn{width:100%;text-align:center;margin:17px 0 0;min-height:34px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .md-tile:hover{transform:translateY(-4px);border-color:var(--lit)}
+}
+.md-tile:active{transform:translateY(3px)}
+@media(max-width:525px){
+  #modal:is([data-panel=modes],[data-panel=classic]) #content{padding:14px}
+  .md-list{grid-template-columns:1fr;gap:16px}
+  .md-tile{flex-direction:row;align-items:stretch}
+  .md-art{aspect-ratio:auto;width:46%;border-radius:3px;min-height:128px}
+  .md-rogue .md-art>svg{height:100%;width:auto;left:50%;transform:translateX(-50%)}
+  .md-classic .md-art>svg{top:8%}
+  .md-hand .card{width:32%}.md-chips .chip{width:20%}.md-chips .chip:last-child{width:23%}
+  .md-copy{gap:5px;padding:10px 2px;background:linear-gradient(90deg,var(--face),var(--dark))}
+  .md-copy b{font-size:20px}.md-copy>span{font-size:14px}.md-copy strong{font-size:14px;padding:5px 8px;margin-top:3px}
+  .md-row{padding:6px;gap:7px}
+  .md-picks{gap:5px}.md-row>span,.md-picks button,.md-ruleline,.md-tagline{font-size:14px}
+  .md-tagline{margin:20px 0 23px;text-wrap:balance}
+}
+@media(max-width:365px){
+  .md-copy strong{white-space:nowrap;font-size:13px;padding-inline:5px}
+  .md-copy>span{font-size:13px}
+  .md-art{width:43%;min-height:118px}
+  .md-rogue .md-art>svg{left:44%}
+}
+@media(max-height:530px) and (orientation:landscape){
+  .md-wordmark{font-size:24px}.md-tagline{margin:12px 0}
+  .md-list{grid-template-columns:1fr 1fr;gap:14px}
+  .md-copy{padding:7px;gap:3px}.md-copy b{font-size:18px}.md-copy>span{display:none}
+  .md-copy strong{margin:0;padding:4px 7px;font-size:14px}.md-art{max-height:92px}
+  #modal.md-welcome #content{padding-block:10px 16px}
+}
