@@ -76,6 +76,14 @@
 #onPanel .on-chips{display:flex;gap:4px;margin-top:5px}
 #onPanel .on-chips .chip{width:19px}
 #netChips{border-right:1px solid #4d7875;padding-right:9px;color:var(--gold)}
+/* Keep the chosen card and chip legible, dim only the locked alternatives. */
+#hand[inert] .handcard[aria-pressed=false],
+#chips[inert] .selectchip[aria-pressed=false]:enabled,
+#tactics[inert] button[aria-pressed=false]{opacity:.48;filter:grayscale(.7)}
+#chips[inert]~#commit:disabled{
+  background:#154c4e;color:#a7f6e5;text-shadow:none;
+  box-shadow:inset 0 3px #31716f,inset 0 -4px #0a3237,0 0 0 3px var(--ink)
+}
 @media(max-width:480px){
   .on-share{flex-direction:column;gap:10px;align-items:stretch}
   .on-share .minor{font-size:14px;padding:8px 10px}

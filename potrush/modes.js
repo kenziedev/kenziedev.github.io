@@ -49,19 +49,19 @@ const Modes=(()=>{
   }
   function open(start=g.preview===true){
     if(Online.active())return Online.open();
-    const rogue=Runs.info('rogue');
+    const rogue=Runs.info('rogue',g);
     const cardText=offline()?'AI와 한 판':'AI전 · 친구 대전';
     const active=!start&&g.phase!=='end';
     openModal('modes','게임 모드','<div class="md-picker">'+
       (start?'<div class="md-wordmark" tabindex="-1" aria-label="팟 러시">POT <em>RUSH</em></div><div class="md-tagline">두 라운드 동안 카드를 가장 적게 가져가면 승리!</div>':'')+
       '<div class="md-list">'+
       tile('classic',tableArt(),'상대의 칩을 읽고<br>팟을 넘기세요',cardText,active&&g.mode==='classic')+
-      tile('rogue',journeyArt(),'강화를 골라<br>네 관문에 도전',rogue.includes('/4')?rogue:'혼자 도전',active&&g.mode==='rogue')+
+      tile('rogue',journeyArt(),'강화를 골라<br>네 관문에 도전',rogue,active&&g.mode==='rogue')+
       '</div>'+(start?'':speedRow())+'</div>');
     dialog.classList.toggle('md-welcome',start);
     if(!start)pick('pace',i=>changeSpeed([1,2,4][i]));
     dialog.querySelector('[data-mode="classic"]').onclick=()=>{sound(6);classic()};
-    dialog.querySelector('[data-mode="rogue"]').onclick=()=>{sound(6);Runs.open('rogue')};
+    dialog.querySelector('[data-mode="rogue"]').onclick=()=>{sound(6);Runs.open('rogue',g)};
     if(start)dialog.querySelector('.md-wordmark').focus({preventScroll:true});
   }
   function classic(){

@@ -61,12 +61,16 @@ const Runs=(()=>{
     const step=Number(g.seed?.split('.')[2]);
     return step===3?'보스 4/4':'도전 '+(step+1)+'/4';
   }
-  function info(mode){
+  // A saved route can recreate a deal. Only this open table can resume a turn.
+  const liveTable=(s,game)=>s&&game?.mode==='rogue'&&game.phase!=='end'&&game.seed===seedFor(s);
+  function info(mode,game){
     if(mode!=='rogue')return '';
     const s=checkpoint();
-    return s?(s.path.length<s.step?'경로 선택':'이어하기')+' · '+(s.step+1)+'/4':'네 관문과 누적 강화';
+    if(!s)return '혼자 도전';
+    if(liveTable(s,game))return game.phase==='break'?'1라운드 결과':game.turn+'턴 이어하기';
+    return (s.step+1)+'관문 '+(s.path.length<s.step?'경로 선택':'첫 턴부터');
   }
-  function begin(s){
+  function begin(s,acquired=false){
     const map=routes(s),tile=map[s.step][s.path.at(-1)??0];
     const options={blind:true,wait:true,fake:true,gauge:true,powers:true,hero:'panda',
       special:true,specialId:tile.trait,specialPot:tile.pot,reserve:s.version===2,
@@ -74,6 +78,11 @@ const Runs=(()=>{
     write(s);
     sound(0);
     launchMatch({mode:'rogue',n:sizes[s.step],level:strength[s.step],seed:seedFor(s),options});
+    // The first selection naturally replaces this notice with its own preview.
+    if(acquired){
+      const perk=Rush.perks[tile.perk];
+      message('강화 획득','<b>'+perk.name+'</b> · '+perk.desc);
+    }
   }
   function track(step){
     return '<div class="run-track">'+['항구','고개','동굴','왕좌'].map((v,i)=>
@@ -97,12 +106,16 @@ const Runs=(()=>{
       '<span class="run-cost"><b>'+chip(t.pot)+tileText(t)+'</b>'+
       (t.trait==='chaos'?'':'<span>'+Rush.traits[t.trait].desc+'</span>')+'</span></button>';
   }
-  function rogueScreen(s,resume){
+  function rogueScreen(s,saved,live){
     const step=s.step,choice=step>s.path.length;
     const map=routes(s),tile=map[step][s.path.at(-1)??0],buffs=perks(s,map);
     const goal=step===3?'우승 시 완주':targets[step]+'위 이내 통과';
     return '<div class="run-heading '+(step===3?'boss':'route')+'"><b>'+places[step]+'</b><span>'+
       sizes[step]+'인전 · '+difficulties[strength[step]]+' · '+goal+'</span></div>'+track(step)+
+      (live?'<button class="action" id="run-resume">'+(live.phase==='break'?'1라운드 결과로 돌아가기':
+        live.round+'라운드 '+live.turn+'턴으로 돌아가기')+'</button>':
+        saved&&!choice?'<p class="run-note">경로와 강화는 유지돼요. 턴 진행 상황은 저장되지 않아요.</p>'+
+          '<button class="action" id="run-start">'+(step+1)+'관문 첫 턴부터 시작</button>':'')+
       (choice?'<h3>어느 길로 갈까요?</h3><p class="run-note">'+
         (step===3?'혼돈 팟은 턴마다 기본 한도가 0, +3, −2, +1만큼 변해요. 현재 합계보다 최소 1 높아요.':
           '강화는 끝까지 유지돼요. 길을 고르면 해당 팟으로 관문을 시작해요.')+'</p>'+
@@ -110,31 +123,42 @@ const Runs=(()=>{
         '<div class="run-tile">'+chip(tile.pot)+'<div><b>'+tileText(tile)+'</b><span>'+Rush.traits[tile.trait].desc+'</span></div></div>')+
       (buffs.length?'<details class="run-perks"><summary>보유 강화 · '+buffs.map(k=>Rush.perks[k].name).join(' / ')+'</summary>'+
         buffs.map(k=>'<p><b>'+Rush.perks[k].name+'</b> · '+Rush.perks[k].desc+'</p>').join('')+'</details>':'')+
-      (step===0?'<p>판다와 함께 네 관문을 돌파하세요. 관문을 통과할 때마다 다음 길과 강화를 함께 골라요.</p>':'')+
+      (!saved?'<p>판다와 함께 네 관문을 돌파하세요. 관문을 통과할 때마다 다음 길과 강화를 함께 골라요.</p>':'')+
       (s.version!==2?'<p class="run-note">이전 도전은 기존 패 4장과 연장전 규칙으로 이어집니다.</p>':
         step===0?'<p class="run-note">매 라운드 5장 중 4장을 내요. 공동 순위도 통과로 인정해요.</p>':'')+
       '<p class="run-note">재도전 '+s.retries+'회 남음'+(step>=2?' · 1라운드의 팟을 이월해요.':' · 3관문부터 팟이 이월돼요.')+'</p>'+
-      (choice?'':'<button class="action" id="run-start">'+(resume?(step+1)+'관문 시작':'첫 관문 시작')+'</button>');
+      (saved?'':'<button class="action" id="run-start">첫 관문 시작</button>');
   }
-  function open(mode){
+  function open(mode,game){
     if(mode!=='rogue')return;
     const existing=checkpoint(),s=existing||newRun();
-    openModal(mode,'로그라이크',rogueScreen(s,!!existing)+
-      (existing&&s.step===s.path.length?'<p class="run-note">이어하기는 현재 관문의 첫 턴부터 시작해요.</p>':'')+note()+
+    const live=liveTable(existing,game)?game:null;
+    openModal(mode,'로그라이크',rogueScreen(s,!!existing,live)+note()+
+      (live?'<button class="minor" id="run-restart">이 관문 처음부터</button>':'')+
       '<div class="run-links"><button class="textbtn" id="run-menu">모드 목록</button>'+
-      (existing?'<button class="textbtn" id="run-reset">처음부터 다시 시작</button>':'')+'</div>');
+      (existing?'<button class="textbtn" id="run-reset">새 도전</button>':'')+'</div>');
     $('run-menu').onclick=()=>Modes.open();
     // A menu in an older tab must not overwrite a newer path or a new run.
     const current=()=>seedForOrNull(checkpoint())===seedForOrNull(existing);
-    if($('run-start'))$('run-start').onclick=()=>current()?begin(s):open(mode);
+    const back=()=>open(mode,game);
+    if(live){
+      $('run-resume').onclick=()=>live.phase==='break'?results():dialog.close();
+      $('run-restart').onclick=()=>{
+        openModal(mode,'관문 재시작','<p>이번 관문의 손패, 팟, 점수를 초기화하고 <b>'+(s.step+1)+'관문 첫 턴</b>부터 다시 할까요? 선택한 경로와 강화는 유지돼요.</p>'+
+          '<div class="options"><button id="run-cancel" class="opt">취소</button><button id="run-confirm" class="opt">관문 재시작</button></div>');
+        $('run-cancel').onclick=back;
+        $('run-confirm').onclick=()=>current()?begin(s):back();
+      };
+    }
+    if($('run-start'))$('run-start').onclick=()=>current()?begin(s):back();
     if(s.path.length<s.step){
-      [0,1].forEach(i=>$('run-path-'+i).onclick=()=>current()?begin({...s,path:[...s.path,i]}):open(mode));
+      [0,1].forEach(i=>$('run-path-'+i).onclick=()=>current()?begin({...s,path:[...s.path,i]},true):back());
     }
     if(existing)$('run-reset').onclick=()=>{
       openModal(mode,'처음부터 다시 시작','<p>이번 도전의 경로와 강화를 지울까요? 전적과 수집품은 유지돼요.</p>'+
         '<div class="options"><button id="run-keep" class="opt">계속하기</button><button id="run-clear" class="opt">기록 지우기</button></div>');
-      $('run-keep').onclick=()=>open(mode);
-      $('run-clear').onclick=()=>{if(current())write(null);open(mode)};
+      $('run-keep').onclick=back;
+      $('run-clear').onclick=()=>{if(current())write(null);back()};
     };
   }
   const seedForOrNull=s=>s?seedFor(s):null;

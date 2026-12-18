@@ -46,27 +46,31 @@ function gaugeMarkup(){
   return '<button type="button" id="brake" class="brake" aria-label="브레이크 '+p.gauge+' / '+max+'" title="게이지가 차면 카드의 합산값을 최대 '+(p.perks.includes('cool')?5:3)+' 줄여요. 제출할 때 소모돼요.">'+
     '<span>'+bolt()+'<span id="brakeText">브레이크</span></span>'+meter(p)+'</button>';
 }
-function brakeUseful(){
-  const s=selection;
-  if(!s.card)return true;
-  if(!s.card.value)return false;
-  return s.pot===null||Rush.preview(g,{seat:0,...s,power:false}).add>0;
+function brakeAmount(){
+  const s=selection,max=g.players[0].perks.includes('cool')?5:3;
+  if(!s.card||s.pot===null)return max;
+  if(!s.card.value)return 0;
+  return Math.min(max,Rush.preview(g,{seat:0,...s,power:false}).add);
 }
+function brakeUseful(){return brakeAmount()>0}
 function toggleBrake(){
-  if(!Rush.canPower(g)||!brakeUseful()||needLock()||netBusy())return;
-  selection.power=!selection.power;Pulse.play(selection.power?'save':'tick');refresh();
+  if(!Rush.canPower(g)||(!selection.brakeArmed&&!brakeUseful())||needLock()||netBusy())return;
+  selection.brakeArmed=!selection.brakeArmed;
+  Pulse.play(selection.brakeArmed?'save':'tick');refresh();
 }
 function actionUI(){
   const p=g.players[0],s=selection;
   const fake=Rush.canFake(g),later=!needLock()&&Rush.canWait(g,{seat:0,...s});
   if($('brake')){
-    const full=Rush.canPower(g),bonus=p.perks.includes('cool')?5:3;
-    $('brake').disabled=!full||!brakeUseful()||needLock()||netBusy();
+    const full=Rush.canPower(g),amount=brakeAmount();
+    $('brake').disabled=!full||(!s.brakeArmed&&!amount)||needLock()||netBusy();
     $('brake').classList.toggle('full',full);
-    pressed($('brake'),s.power);
+    pressed($('brake'),s.brakeArmed);
     $('brake').classList.toggle('prelock',full&&needLock());
-    $('brakeText').innerHTML=s.power?'−'+bonus+' 적용':!full?'브레이크 <small>'+p.gauge+'/'+Rush.capacity(g)+'</small>':needLock()?'칩 공개 후 사용':!brakeUseful()?'합산값 0':'사용 −'+bonus;
-    $('brake').setAttribute('aria-label',s.power?'브레이크 취소':'브레이크 '+p.gauge+' / '+Rush.capacity(g)+' · 합산값 −'+bonus);
+    const state=s.power?'−'+amount+' 적용':s.brakeArmed?'예약 중':needLock()?'칩 공개 후 사용':
+      !s.card?'예약 −'+amount:!amount?'합산값 0':'사용 −'+amount;
+    $('brakeText').innerHTML=full?state:'브레이크 <small>'+p.gauge+'/'+Rush.capacity(g)+'</small>';
+    $('brake').setAttribute('aria-label','브레이크 '+p.gauge+' / '+Rush.capacity(g)+(full?' · '+state:'')+(s.brakeArmed?' · 누르면 취소':''));
   }
   const show=!!g.locked||later;
   $('chips').hidden=!!g.locked;

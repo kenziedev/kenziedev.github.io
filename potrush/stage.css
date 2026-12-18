@@ -73,7 +73,20 @@
 .variant[aria-pressed=true] b{color:var(--aqua)}
 .startBar{position:sticky;bottom:-20px;padding:3px 0 14px;background:#142939;z-index:2}
 #content .startBar p{font-size:13px;margin:9px 0 0}
-#content #recap{font-size:14px;color:var(--gold);text-align:center}
+#content #recap{font-size:14px;color:var(--muted);text-align:center;white-space:pre-line;text-wrap:balance}
+#content #recap::first-line{font-weight:bold;color:var(--gold)}
+#content .reviewLine{gap:2px 9px;padding:7px 8px;line-height:1.4;text-wrap:balance}
+#content .reviewLine[data-tone=negative] b{color:#ff9b93}
+#content .reviewLine[data-tone=neutral] b{color:#c0dded}
+#content .reviewLine[data-tone=neutral] span{color:var(--muted)}
+#content .reviewLine+.reviewLine{margin-top:-6px}
+@media(max-width:410px){
+  #content .reviewLine{font-size:13px}
+}
+@media(max-width:359px){
+  #content .reviewLine{font-size:12px;padding-block:5px;margin-block:7px}
+  #content .reviewLine+.reviewLine{margin-top:-4px}
+}
 .unlocked{width:100%;padding:12px 6px;background:#3c3655;color:#ffdf92;border:2px solid #70628e;font-size:15px;margin-top:8px;border-radius:5px}
 @keyframes prismGlow{0%,100%{border-color:#ff9fa2}33%{border-color:#ffed79}66%{border-color:#94fff6}}
 @keyframes prismMove{0%{transform:scale(.2) rotate(-50deg)}55%{transform:scale(1.65) rotate(18deg)}100%{transform:scale(1) rotate(0)}}

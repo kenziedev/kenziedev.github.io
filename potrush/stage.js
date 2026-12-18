@@ -173,7 +173,6 @@ async function playTurn(id){
   if(!await wait(wild?1240:550,id))return;
   hideBanner();
   const turn=g.history.at(-1),initial=Rush.rank(g,0),first=g.players.filter(p=>Rush.rank(g,p.seat)===1).map(p=>p.seat);
-  let swing=null;
   while(g.phase==='reveal'){
     const i=g.position,b=g.queue[i],bid=$('bid'+b.seat),target=$('pot'+b.pot);
     const pot=g.pots[b.pot],calc=Rush.preview(g,b),{sum,limit:l}=calc,dark=isDark(b.pot);
@@ -229,7 +228,6 @@ async function playTurn(id){
         }
       }
       const afterMe=Rush.rank(g,0);
-      if(!swing||e.penalty>swing.penalty||was===1&&Rush.rank(g,b.seat)>1)swing=e;
       if(!await wait(1320,id))return;
       if(!fast&&afterMe===1&&beforeMe!==1){
         Pulse.play('rise');banner('rise','LEAD!','내가 1위로 올라섰어요.');
@@ -248,22 +246,25 @@ async function playTurn(id){
     finishCard(b);
   }
   const mine=turn.events.find(b=>b.seat===0);
-  const insight=Insight.review(g,turn,0,names);
-  if(!fast&&(insight||mine.perkEffects?.length)){
-    const success=insight&&(insight.target===0?insight.delta<0:insight.delta>0);
+  const insight=Insight.reviews(g,turn,0,names)[0];
+  // Keep a brief ticker for a neutral change, and save the extra animation
+  // for a real difference in cards taken or a triggered perk.
+  const effect=insight?.tone==='neutral'?null:insight;
+  if(!fast&&(effect||mine.perkEffects?.length)){
+    const success=effect?.tone!=='negative';
     const perk=mine.perkEffects?.join(' · ');
-    const headline=insight?({power:'BRAKE',fake:'FAKE',rainbow:'RAINBOW',wait:'WAIT'})[insight.kind]:'COMBO';
-    if(success||!insight)Pulse.play('save');
-    banner(success||!insight?'rise':'prize',headline,insight?.text||perk);
-    if(insight)message('내 선택',(insight.target===0?'나':names[insight.target])+' · '+insight.label+' 없이 '+insight.without+'장 / 실제 '+insight.actual+'장');
+    const headline=effect?({power:'BRAKE',fake:'FAKE',rainbow:'RAINBOW',wait:'WAIT'})[effect.kind]:'COMBO';
+    if(success)Pulse.play('save');
+    banner(success?'rise':'prize',headline,effect?.text||perk);
+    if(effect)message('내 선택',effect.detail);
     else message('강화 발동',perk);
     if(!await wait(1540,id))return;
     hideBanner();
   }
   const ended=g.turn===4,last=finalTurn(),place=Rush.rank(g,0);
   const delta=initial===place?place+'위 유지':initial+'위 → '+place+'위';
-  const recapMine=(mine.penalty?'나 +'+mine.penalty+'장':'나 +0장')+' · '+delta;
-  recap='마지막 턴 · '+(swing?names[swing.seat]+' '+potNames[swing.pot]+' +'+swing.penalty+'장':'전원 무사 통과')+' · 내 순위 '+delta;
+  const recapMine='나 '+potNames[mine.pot]+' +'+mine.penalty+'장 · '+delta;
+  recap=Insight.summary(g,turn,names,potNames);
   message(mine.perkEffects?.length?'강화 발동':'턴 종료',mine.perkEffects?.join(' · ')||recapMine);tension(0);
   if(!await wait(ended?1100:780,id))return;
   if(g.mode==='online'){finishNetworkFrame(insight?.text||recapMine);return}
@@ -278,11 +279,11 @@ async function playTurn(id){
   if(last){
     if(g.duel){
       if(!await duelStage(id))return;
-      recap='연장전 · '+names[g.duel.winner]+' 우승';
+      recap=Insight.summary(g,turn,names,potNames)+'\n연장전 · '+names[g.duel.winner]+' 우승';
     }
     const leads=Rush.standings(g).filter(p=>Rush.rank(g,p.seat)===1).map(p=>p.seat);
     const comeback=leads.length===1&&!first.includes(leads[0]);
-    if(comeback)recap=names[leads[0]]+' 역전 우승 · '+recap;
+    if(comeback&&!g.duel)recap+='\n'+names[leads[0]]+' 역전 우승';
     const won=leads.includes(0);
     if(isRun())Runs.finish(g);
     rewards=Album.record(g);

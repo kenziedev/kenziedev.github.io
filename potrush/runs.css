@@ -30,6 +30,8 @@
 .run-cost b{padding-top:10px;display:flex;align-items:center;gap:6px;border-top:2px solid #ffffff23;line-height:1.4}
 .run-cost img{width:24px;flex:none}
 .run-perks summary{color:var(--aqua);font-size:15px;line-height:1.6}
+#content :is(#run-resume,#run-start){margin:4px 0 12px;font-size:clamp(16px,5vw,20px)}
+#run-restart{width:100%;font-size:15px;margin:4px 0 9px}
 #content p.run-note{font-size:14px;color:var(--muted);line-height:1.5;margin:10px 0;word-break:keep-all}
 .run-links{display:flex;justify-content:space-evenly;gap:10px}
 .run-links .textbtn{margin:10px 0 0}

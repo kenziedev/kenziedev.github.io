@@ -6,6 +6,12 @@ const networkTurn=frame=>(frame.round-1)*4+frame.turn;
 function netBusy(){
   return !!net&&(net.lobby||net.pending||net.data.submitted||!!net.revealing);
 }
+// During chip submission only the local hand is editable. The server
+// receives a card ID later, on a separate, explicit bid.
+function canPreviewWhileWaiting(){
+  return !!net?.data&&!net.revealing&&net.data.phase==='chip'&&
+    (net.pending||net.data.submitted)&&g.phase==='bet'&&needLock();
+}
 function onlineHuman(seat){
   return !!net?.data?.humans[seat];
 }
@@ -67,14 +73,31 @@ function renderNetStatus(){
 function renderNetState(){
   renderNetStatus();
   if(!net?.data||g.phase!=='bet'||net.revealing)return;
-  const locked=netBusy();
-  for(const id of ['hand','chips','tactics'])$(id).inert=locked;
-  $('commit').disabled=locked;
+  const locked=netBusy(),preview=canPreviewWhileWaiting();
+  $('hand').inert=locked&&!preview;
+  $('chips').inert=$('tactics').inert=locked;
+  $('commit').disabled=locked||!complete();
   if(!locked)return;
   const what=needLock()?'칩':'카드';
-  $('commit').textContent=net.pending?'전송 중…':what+' 제출 완료';
-  if(net.pending)message('전송 중','선택을 확인하고 있어요.');
-  else message('제출 완료','나머지 <b>'+(net.data.needed-net.data.ready)+'명</b>의 '+what+' 선택을 기다려요.');
+  $('commit').textContent=what+(net.pending?' 전송 중…':' 제출 완료');
+  if(preview){
+    const s=selection;
+    let text='카드를 미리 고를 수 있어요.';
+    if(s.card){
+      text='<b>'+cardName(s.card)+'</b>';
+      if(s.pot!==null)text+=' · '+potNames[s.pot]+' 팟 '+previewText(s);
+      else{
+        // A reconnected seat does not receive its hidden target before reveal.
+        // Avoid suggesting other pots are open while that chip is sealed.
+        for(const el of $('pots').querySelectorAll('.preview'))el.hidden=true;
+        text+=' · 칩 공개 후 합계 표시';
+      }
+      text+='<span class="nextHand">나만 보는 선택 · 변경 가능</span>';
+    }
+    message(net.pending?'칩 전송 중':'상대 칩 대기',text);
+  }else if(net.pending)message('카드 전송 중','선택을 확인하고 있어요.');
+  else message('카드 확정',(selection.card?'<b>'+cardName(selection.card)+'</b> · ':'')+
+    '상대 <b>'+(net.data.needed-net.data.ready)+'명</b>의 카드를 기다려요.');
 }
 function sendOnline(){
   if(!net?.data||netBusy()||g.phase!=='bet')return;
@@ -130,7 +153,7 @@ function presentOnline(recapMine=''){
   }
   // net.step belongs to this room and match. A new turn, reconnect,
   // replay or rematch must never pick a card on the player's behalf.
-  const previewId=d.phase==='card'&&net.step===d.turn+':chip'&&!net.revealing
+  const previewId=d.phase==='card'&&!d.submitted&&net.step===d.turn+':chip'&&!net.revealing
     ?selection.card?.id:undefined;
   net.step=d.turn+':'+d.phase;
   g=d.game;g.mode='online';
