@@ -68,7 +68,11 @@ function renderNetStatus(){
   // During the last two decisions, use the same public information as
   // solo Classic. Keep the live timer and ready count visible alongside it.
   const forecast=!net.revealing&&g.phase==='bet'&&((g.turn===3&&g.locked)||(g.turn===4&&!g.locked));
-  const text=forecast?label:d.code+' · '+label;
+  // A final-turn redirect competes with the timer for the same narrow strip.
+  // Keep the live clock visible, replacing only the room code while choosing.
+  const offer=d.phase==='card'&&!netBusy()&&g.options.reroute&&g.locked&&g.turn===4;
+  const prefix=offer?movementHint():d.code;
+  const text=forecast?label:prefix+' · '+label;
   if(forecast&&!$('netChips')){
     const counts=paths().fixed;
     const chips=document.createElement('span');
@@ -109,6 +113,7 @@ function renderNetState(){
     message(net.pending?'족보 전송 중':'상대 칩 대기',comboLabel(declaration)+' · '+handName(declaration)+' 확정');
   }else if(net.pending)message('카드 전송 중','선택을 확인하고 있어요.');
   else message('카드 확정',(selection.card?'<b>'+handName(selection)+'</b> · ':'')+
+    (g.options.reroute&&Rush.canReroute(g)&&selection.pot!==g.locked[0].pot&&selection.card?potNames[selection.pot]+' 우회 · ':'')+
     '상대 <b>'+(net.data.needed-net.data.ready)+'명</b>의 카드를 기다려요.');
 }
 function sendOnline(){
@@ -157,6 +162,9 @@ function presentOnline(recapMine=''){
     // History may expose finished turns only, plus the current reveal as
     // each event is played. The server's next hand stays off the board.
     g={...frame,mode:'online',history:[...d.game.history.slice(0,net.revealing-1),frame.history.at(-1)]};
+    // Frames can arrive in a batch after a reconnect. Reconstruct the public
+    // pre-reveal counts independently of the last turn rendered in this tab.
+    if(g.options.handTax)publicSizes=g.players.map(p=>p.hand.length+(g.queue.find(b=>b.seat===p.seat).second?2:1));
     playing=true;fast=d.turn>net.revealing+1;
     clearChoice();Mood.clear();modeHeader();players();showOrder();
     if(!fast)Pulse.play('deal');
@@ -173,6 +181,9 @@ function presentOnline(recapMine=''){
   if(d.phase==='end'){
     modeHeader();
     clearInterval(net.timer);
+    // The replay stops after the last card. Only the server settles the
+    // largest-hand penalty, so use its rank and fee for the final recap.
+    if(g.options.handTax)recap=Insight.summary(g,g.history.at(-1),names,potNames);
     rewards=recordOnline();
     if(!fast)Pulse.play(Rush.rank(g,0)===1?'win':'lose');
     endBoard();
@@ -188,7 +199,9 @@ function presentOnline(recapMine=''){
   if(d.phase==='card'){Pulse.play('lock');showLinkedChips()}
   if(recapMine&&d.phase==='chip'&&!d.submitted){
     const nextRound=d.turn===5;
-    if(nextRound)banner('rise','ROUND 2',g.options.refill?'남은 패 유지 · 1장 보충 · 콤보 회복':g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
+    const carried=g.pots.reduce((n,p)=>n+(p.carriedCount||0),0);
+    if(nextRound)banner('rise','ROUND 2',g.options.keepCards?'팟 '+carried+'장 이월 · 합계 0 · 콤보 회복':
+      g.options.refill?'남은 패 유지 · 1장 보충 · 콤보 회복':g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
     message(recapMine,nextRound?'2라운드 시작 · 칩을 고르세요.':'다음 칩을 고르세요.');
   }
 }

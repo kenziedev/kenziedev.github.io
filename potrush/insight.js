@@ -4,7 +4,7 @@
   'use strict';
   const node=typeof module!=='undefined'&&module.exports;
   const R=node?require('./rules.js'):root.Rush;
-  const labels={wait:'후공',fake:'페이크',power:'브레이크',rainbow:'레인보우 선공',pair:'페어',straight:'스트레이트',chain:'연쇄',incoming:'연쇄'};
+  const labels={reroute:'우회',wait:'후공',fake:'페이크',power:'브레이크',rainbow:'레인보우 선공',pair:'페어',straight:'스트레이트',chain:'연쇄',incoming:'연쇄'};
 
   function initial(view,h,pot){
     const first=h.events.find(e=>e.pot===pot);
@@ -83,6 +83,7 @@
     if(mine.chain)variants.push(['chain',mine]);
     else if(mine.second)variants.push([R.comboKind(mine.card,mine.second),{...mine,second:null}]);
     if(h.charges?.[mine.pot])variants.push(['incoming',mine]);
+    if(mine.reroute)variants.push(['reroute',{...mine,pot:mine.announced,reroute:false,rerouteCost:0}]);
     if(mine.wait)variants.push(['wait',{...mine,wait:false}]);
     if(mine.fake&&mine.announced!==mine.pot)variants.push(['fake',{...mine,pot:mine.announced,fake:false}]);
     if(mine.power)variants.push(['power',{...mine,power:false}]);
@@ -161,11 +162,12 @@
     if(h?.events?.length!==g.n||h.turn!==4)return '';
     const mine=h.events.find(e=>e.seat===0);
     if(!mine)return '';
-    const start=g.players[0].total-mine.penalty;
-    const prior=1+h.events.filter(e=>g.players[e.seat].total-e.penalty<start).length;
+    const fee=seat=>g.players[seat].handFee||0;
+    const start=g.players[0].total-mine.penalty-fee(0);
+    const prior=1+h.events.filter(e=>g.players[e.seat].total-e.penalty-fee(e.seat)<start).length;
     const place=R.rank(g,0);
     const change=prior===place?place+'위 유지':prior+'위 → '+place+'위';
-    const main='마지막 턴 · 나 '+potNames[mine.pot]+' +'+mine.penalty+'장 · '+change;
+    const main='마지막 턴 · 나 '+potNames[mine.pot]+' +'+mine.penalty+'장'+(fee(0)?' · 손패 벌점 +'+fee(0)+'장':'')+' · '+change;
     const rival=h.events.reduce((best,e)=>e.seat!==0&&e.penalty>(best?.penalty??mine.penalty)?e:best,null);
     return main+(rival?'\n'+names[rival.seat]+' '+potNames[rival.pot]+' +'+rival.penalty+'장':'');
   }

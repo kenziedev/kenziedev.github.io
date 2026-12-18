@@ -45,3 +45,64 @@
  .md-config .examples .card+.card{margin-left:-16px}
 }
 @media(max-width:380px){.md-config .comboExamples>div{flex-direction:column;text-align:center}}
+
+/* Local Classic trial. Hand size and provisional fees are separate from score. */
+.handCount{
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+  font:bold clamp(12px,calc(14 * var(--u)),18px)/1.25 Galmuri,sans-serif;
+  border-radius:3px;padding:1px 5px;color:#dbf7f6;background:#173e4a;border:1px solid #497984;
+  box-shadow:0 2px #071923
+}
+.bot .handCount{position:absolute;top:-9px;left:8px}
+.handCount.atRisk{color:#ffe6c5;background:#723322;border-color:#ee945d}
+.handCount b,.result .fee{color:#ffae76}
+.pot .preview.capShift{font-size:clamp(11px,calc(15 * var(--u)),18px);color:#fff7d4;padding-inline:7px}
+.pot .potcard .back{display:block;width:100%}
+#intel .hint span:is(.red,.blue,.green),.limitHistory b{color:var(--color)}
+.limitHistory{display:flex;justify-content:center;gap:1em;font-size:14px;flex-wrap:wrap;line-height:1.6;background:#0b212e;padding:3px 5px;color:#d9e8eb}
+.result.withFees{grid-template-columns:1fr 3fr .85fr .85fr 1.25fr 1fr 1.3fr}
+.result.withFees .seatline{gap:5px}
+.feeNote{font-size:14px}
+@media(prefers-reduced-motion:no-preference){
+ .capShift{animation:cap-arrive .42s ease-out}
+ @keyframes cap-arrive{0%{opacity:.35;transform:translateY(5px)}100%{opacity:1;transform:none}}
+}
+@media(max-width:700px),(max-height:610px){
+ .handCount{font-size:11px;padding:0 4px;gap:3px}
+ .bot .handCount{top:-7px;left:1px;font-size:10px;padding:0 3px}
+ .pot .preview.capShift{font-size:11px;padding-inline:4px;letter-spacing:-.3px}
+ #player:has(.handCount){gap:3px}
+ .limitHistory{font-size:12px;gap:.65em}
+ .result.withFees{font-size:13px;grid-template-columns:1fr 2.3fr .85fr .85fr 1.25fr 1fr 1.3fr;gap:2px;padding-inline:1px}
+ .result.withFees .seatline{justify-content:center}
+ .result.withFees img{width:21px!important}
+ .feeNote{font-size:12px}
+}
+@media(max-width:700px) and (orientation:portrait),(max-width:570px){
+ #opponents .bot:has(.handCount) .lead{top:13px;left:2px}
+ #opponents .bot:has(.handCount) .place{top:-7px}
+ #player:has(.handCount) .info{font-size:13px}
+ #player:has(.handCount) .avatar{width:min(6vw,3.5dvh)}
+}
+@media(max-width:450px){
+ .result.withFees img{display:none}
+ #player:has(.handCount) .info{display:none}
+ #player:has(.handCount) .score .place{font-size:11px}
+}
+@media(max-height:610px) and (orientation:landscape){
+ #player:has(.handCount){gap:1px}
+ #player:has(.handCount) .score{padding:0}
+ .bot .handCount{top:-9px;left:1px}
+}
+#player .score .lead{display:none}
+@media(max-width:450px),(max-height:720px) and (orientation:portrait),(max-height:610px) and (orientation:landscape){
+ #player .score .lead{display:inline-flex;margin:0;padding:1px 2px;font-size:10px;background:#183541}
+ #player .score:has(.lead){gap:2px;white-space:nowrap}
+ #player .score:has(.lead) .icon{display:none}
+ #player .score:has(.lead) b{font-size:14px}
+}
+@media(max-width:375px){
+ #content .feeNote{font-size:11px}
+ #content .drawSummary{padding:6px;font-size:12px;text-align:center;text-wrap:balance}
+ #content .goal{font-size:15px}
+}

@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const limits = [10, 20, 30];
+  const flowLimits = [14, 18, 22];
   const ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   const suits = ['♥','♠','♦','♣'];
   const deck = Array.from({length:54},(_,id)=>{
@@ -15,7 +16,8 @@
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a;
   }
-  const freshPot=()=>({sum:0,cards:[]});
+  const freshPot=(keepCards,cards=[])=>keepCards?
+    {sum:0,cards:cards.slice(),carriedCount:cards.length}:{sum:0,cards:[]};
   const labels=items=>Object.freeze(Object.fromEntries(items.map(([id,name,desc])=>[id,Object.freeze({name,desc})])));
   const traits=labels([
     ['volcano','화산','조커를 제외한 모든 카드의 합산값이 1 늘어요.'],
@@ -67,6 +69,27 @@
     if(options.chain===true){
       if(!rules.combo)throw Error('Chain needs combo');
       rules.chain=rules.blind=true;
+      if(options.lightChain===true)rules.lightChain=true;
+    }
+    if(rules.combo&&options.comboMax!=null){
+      if(!Number.isInteger(options.comboMax)||options.comboMax<1||options.comboMax>4)throw Error('Invalid combo limit');
+      rules.comboMax=options.comboMax;
+    }
+    if(options.keepCards===true)rules.keepCards=true;
+    if(options.handTax===true)rules.handTax=true;
+    if(options.reroute===true){
+      const cost=options.rerouteCost??2;
+      if(!Number.isInteger(cost)||cost<0||cost>4)throw Error('Invalid reroute cost');
+      rules.reroute=true;
+      rules.rerouteCost=cost;
+      rules.blind=true;
+    }
+    if(options.adaptive===true){
+      if(rules.special||rules.carry)throw Error('Adaptive Classic cannot use pot traits or sum carry');
+      rules.adaptive=true;
+      const base=options.bases??flowLimits;
+      if(!Array.isArray(base)||base.length!==3||![0,1,2].every(i=>Number.isInteger(base[i])&&base[i]>6))throw Error('Invalid limits');
+      rules.bases=Object.freeze(base.slice());
     }
     if(rules.reserve)rules.exchange=false;
     if(rules.fake)rules.blind=true;
@@ -86,6 +109,7 @@
     const state={n,level,round:0,turn:0,lead:0,phase:'start',draw:shuffle(deck,rng),history:[],
       options:rules,locked:null,duel:null,discards:[],special,
       players:Array.from({length:n},(_,seat)=>({seat,caught:[0,0],total:0,gauge:0,
+        ...(rules.reroute?{rerouteUsed:false}:{}),
         hero:rules.powers?(seat===0?rules.hero:heroSeats[seat]):'',
         perks:seat===0&&rules.perks?rules.perks:[]})),queue:[],position:0};
     startRound(state,rng);
@@ -94,11 +118,15 @@
   function startRound(g,rng=Math.random){
     if(!['start','break'].includes(g.phase))throw Error('Not between rounds');
     g.round++;g.turn=1;
-    if(g.round===1||!g.options.carry)g.pots=limits.map(freshPot);
+    if(g.options.adaptive)g.caps=g.options.bases.slice();
+    if(g.options.keepCards){
+      g.pots=limits.map((_,i)=>freshPot(true,g.pots?.[i].cards));
+    }else if(g.round===1||!g.options.carry)g.pots=limits.map(()=>freshPot());
     for(const p of g.players){
       if(g.options.refill){
         if(g.round===1)p.hand=g.draw.splice(0,6);
         if(g.options.combo)p.comboUsed=false;
+        if(g.options.comboMax)p.combos=0;
       }else{
         const carry=g.options.reserve&&g.round===2?p.hand:[];
         p.hand=carry.concat(g.draw.splice(0,g.options.reserve&&g.round===1?5:4));
@@ -111,13 +139,36 @@
   }
   const trait=(g,i)=>g?.special?.pot===i?g?.special?.id:null;
   function limit(g,i){
+    if(g?.caps)return g.caps[i];
     switch(trait(g,i)){
       case 'low':return limits[i]-3;
       case 'chaos':return g.chaosLimit??limits[i];
       default:return limits[i];
     }
   }
+  // Caps are immutable for the entire reveal. A pot can burst several times,
+  // but its cap grows only once. Shrinking never triggers an automatic catch.
+  function nextLimits(g){
+    if(!g.options.adaptive)return g.pots.map((_,i)=>limit(g,i));
+    if(g.phase!=='settled')return g.caps.slice();
+    if(g.turn===4)return g.options.bases.slice();
+    const events=g.history.at(-1).events;
+    return g.caps.map((cap,i)=>{
+      const base=g.options.bases[i],pot=g.pots[i];
+      if(events.some(e=>e.pot===i&&e.penalty))return Math.min(base+4,cap+4);
+      return pot.cards.length?Math.max(pot.sum+1,base-6,cap-2):cap;
+    });
+  }
   function capacity(g,seat=0){return g.players[seat]?.hero==='bat'?3:4}
+  function feesFor(counts){
+    const max=Math.max(...counts);
+    const tied=counts.filter(n=>n===max).length;
+    const fee=tied===counts.length?0:tied===1?2:1;
+    return counts.map(n=>n===max?fee:0);
+  }
+  function handFees(g){
+    return feesFor(g.players.map(p=>p.hand?.length??p.handSize));
+  }
   function charge(g,p,amount){
     if(g.options.gauge)p.gauge=Math.min(capacity(g,p.seat),p.gauge+amount);
   }
@@ -126,6 +177,7 @@
   }
   function canWait(g,bid=0){
     const seat=typeof bid==='number'?bid:bid?.seat;
+    if(typeof bid==='object'&&isReroute(g,bid))return false;
     const chip=typeof bid==='number'?(g.locked?.[seat]?.chip??g.players[seat]?.chips?.[0]):bid?.chip;
     const eligible=g.turn===4||(g.turn===3&&g.players[seat]?.perks?.includes('ambush'));
     return !!g.options.wait&&g.phase==='bet'&&!!eligible&&[0,1,2].includes(chip);
@@ -133,6 +185,22 @@
   function canFake(g,bid=0){
     const seat=typeof bid==='number'?bid:bid?.seat;
     return !!g.options.fake&&g.phase==='bet'&&g.locked?.[seat]?.chip===3&&!g.locked[seat].chain;
+  }
+  // A regular chip may change destination only once in the whole match,
+  // only after the last chip reveal of a round. Declarations stay fixed.
+  function canReroute(g,seat=0){
+    const target=g.locked?.[seat];
+    return !!g.options.reroute&&g.phase==='bet'&&g.turn===4&&
+      !!target&&target.chip!==3&&!target.chain&&g.players[seat]?.rerouteUsed===false;
+  }
+  function rerouteTarget(g,seat,pot){
+    return canReroute(g,seat)&&[0,1,2].includes(pot)&&pot!==g.locked[seat].pot;
+  }
+  function isReroute(g,bid){
+    if(!g.options.reroute||!bid)return false;
+    // A completed event can be reviewed while a different turn is active.
+    if(g.phase!=='bet'||bid.before!=null)return bid.reroute===true;
+    return rerouteTarget(g,bid.seat??0,bid.pot);
   }
   function priority(g,b){
     if(b.wait)return 'wait';
@@ -227,12 +295,19 @@
       (target?matchesLock(m,target):!m.chain||chainOptions(p,m).some(c=>sameChain(c,m.chain)))&&
       (!target||(m.seat===target.seat&&m.chip===target.chip&&m.pot===target.pot));
   }
+  // Both physical cards count toward a catch. Only a declared combo can
+  // suppress the second rank. A candidate bid's raw wire flags never decide it.
+  function playValue(bid,g,card=bid.card){
+    const single=bid.chain&&(g?g.options.lightChain:bid.lightChain);
+    return card.value+(single?0:(bid.second?.value||0));
+  }
   function nextSum(g,sum,card,bid){
-    if(card.value===0)return (g.options.joker?Math.floor(sum/2):sum)+(bid?.bonus||0);
+    const extra=isReroute(g,bid)?g.options.rerouteCost:0;
+    if(card.value===0)return (g.options.joker?Math.floor(sum/2):sum)+(bid?.bonus||0)+extra;
     if(!bid)return sum+card.value;
     const {hero,perks=[]}=g.players[bid.seat??0];
     const effect=trait(g,bid.pot);
-    let value=card.value+(bid.second?.value||0)+(effect==='volcano'?1:effect==='ice'?-2:0);
+    let value=playValue(bid,g,card)+(effect==='volcano'?1:effect==='ice'?-2:0);
     if(bid.power)value-=perks.includes('cool')?5:3;
     if(hero==='cat'&&card.value>=11)value-=2;
     if(hero==='ghost'&&!card.red)value--;
@@ -248,13 +323,17 @@
       if(k==='lucky'&&card.suit==='♦')value-=2;
       if(k==='wild'&&bid.chip===3)value-=3;
     }
-    return sum+Math.max(0,value)+(bid.bonus||0);
+    return sum+Math.max(0,value)+(bid.bonus||0)+extra;
   }
   function preview(g,bid){
     const before=g.pots[bid.pot].sum;
     const bonus=bid.bonus??g.charges?.[bid.pot]??0;
     const sum=nextSum(g,before,bid.card,bonus?{...bid,bonus}:bid);
     const result={sum,add:sum-before,limit:limit(g,bid.pot)};
+    if(isReroute(g,bid)){
+      result.reroute=true;
+      result.rerouteCost=g.options.rerouteCost;
+    }
     if(g.options.chain)result.bonus=bonus;
     return result;
   }
@@ -322,10 +401,13 @@
       }
     }
     return {seat,n:g.n,turn:g.turn,round:g.round,phase:g.phase,lead:g.lead,level:g.level,own,
+      ...(g.caps?{caps:g.caps.slice()}:{}),
       ...(g.options.chain?{shown,carried:g.carried.slice(),charges:g.charges.slice()}:{}),
       options:g.options,locked:g.locked,special:g.special,chaosLimit:g.chaosLimit,
-      players:g.players.map(({seat,hero,perks,gauge,total,comboUsed})=>g.options.refill?
-        {seat,hero,perks,gauge,total,comboUsed,handSize:handSizes[seat]}:{seat,hero,perks,gauge,total}),reads,
+      players:g.players.map(({seat,hero,perks,gauge,total,comboUsed,combos,rerouteUsed})=>({
+        seat,hero,perks,gauge,total,...(g.options.reroute?{rerouteUsed}:{}),
+        ...(g.options.refill?{comboUsed,...(g.options.comboMax?{combos}:{}),handSize:handSizes[seat]}:{})
+      })),reads,
       pots:g.pots.map(p=>({sum:p.sum,count:p.cards.length})),chips:g.players.map(p=>p.chips.slice()),
       unseen:deck.filter(c=>!known.has(c.id))};
   }
@@ -337,7 +419,7 @@
     // Declarations are optional and only made by real seats before chip reveal.
     if(view.options.chain&&!view.locked&&p.seat===view.seat&&!p.comboUsed){
       for(const b of choices.slice())if(b.second){
-        for(const chain of chainOptions(p,b))choices.push({...b,chain});
+        for(const chain of chainOptions(p,b))choices.push({...b,chain,...(view.options.lightChain?{lightChain:true}:{})});
       }
     }
     if(canFake(view,p.seat)){
@@ -350,6 +432,13 @@
     }
     if(canPower(view,p.seat)){
       for(const b of choices.slice())if(nextSum(view,0,b.card,b)>0)choices.push({...b,power:true});
+    }
+    // Add these last so no power, delay, or second card can be combined.
+    if(canReroute(view,p.seat)){
+      for(const card of p.hand)for(let pot=0;pot<3;pot++)if(pot!==target.pot){
+        choices.push({seat:p.seat,chip:target.chip,pot,card,announced:target.pot,
+          reroute:true,rerouteCost:view.options.rerouteCost});
+      }
     }
     return choices;
   }
@@ -369,6 +458,9 @@
     const risk=options.map(()=>0);
     const late=view.options.reserve&&view.options.blind&&view.round===2;
     const race=late&&view.turn>=3;
+    const feeFinal=view.options.handTax&&late&&view.turn===4;
+    const most=view.options.handTax&&view.players.every(p=>p.handSize<=own.hand.length);
+    let finalSaving=0;
     const leadScore=Math.min(...view.players.filter(p=>p.seat!==seat).map(p=>p.total));
     for(let i=0;i<trials;i++){
       const pool=shuffle(unseen,rng),opponents=[];
@@ -398,6 +490,15 @@
           if(b.card.value-(b.chip===3?4:0)>bid.card.value-(bid.chip===3?4:0))bid=b;
         }
         opponents.push(bid);
+      }
+      if(feeFinal){
+        // Estimate the final fee against the same public-information samples
+        // as the pot risk. Everyone discards one card, plus one per combo.
+        const counts=view.players.map(p=>p.handSize);
+        for(const b of opponents)if(b.second)counts[b.seat]--;
+        const singleFee=feesFor(counts)[seat];
+        counts[seat]--;
+        finalSaving+=singleFee-feesFor(counts)[seat];
       }
       opponents.sort((a,b)=>compare(a,b,lead,n,view));
       // Evaluate +2 against the first simulated visitor to each side pot once per trial.
@@ -464,23 +565,28 @@
       const pressure=remaining>0 && remaining<=3 ? pressureWeight : 0;
       const energyCost=m.power&&!(view.turn===4&&view.round===2) ? .20 : 0;
       const holdCost=m.wait&&!instant(m) ? .07 : 0;
+      // Prefer preserving the once-per-match exit for the second round
+      // unless the forecast points to an appreciable first-round penalty.
+      const routeCost=m.reroute?(view.round===1 ? .80 : .08):0;
       // Save flexibility unless we can threaten a stack, gain a charge or finish.
       let comboCost=0;
       if(m.second){
         comboCost=view.turn===4?-.12:.04;
+        if(feeFinal)comboCost-=finalSaving/trials*riskWeight;
+        else if(most)comboCost-=race ? .50 : .28;
         if(m.chain&&!locked)comboCost-=m.chain.kind==='triple' ? .34 : .25;
         if(remaining>0&&remaining<=3)comboCost-=.34;
         if(view.options.gauge&&!(view.round===2&&view.turn===4)&&(m.power||own.gauge<capacity(view,seat))&&
           comboKind(m.card,m.second)==='straight')comboCost-=.23;
       }
       const cost=risk[k]/trials*riskWeight - m.card.value*highWeight - pressure + comboCost
-        + (m.chip===3 ? reserve : early*(m.pot-1)) + energyCost + holdCost + rng()*variation;
+        + (m.chip===3 ? reserve : early*(m.pot-1)) + energyCost + holdCost + routeCost + rng()*variation;
       if(cost<min){min=cost;best=m}
     });
     return best;
   }
-  const targetOf=({seat,chip,pot,card,second,chain})=>Object.freeze(
-    chain?{seat,chip,pot,card,second,chain}:{seat,chip,pot});
+  const targetOf=({seat,chip,pot,card,second,chain,lightChain})=>Object.freeze(
+    chain?{seat,chip,pot,card,second,chain,...(lightChain?{lightChain:true}:{})}:{seat,chip,pot});
   function publicTarget(g,b){
     const p=g.players[b?.seat];
     if(!p||!Number.isInteger(b.seat)||!legalTarget(p,b))throw Error('Invalid target');
@@ -490,7 +596,7 @@
     if(!proof)throw Error('Invalid chain');
     const card=p.hand.find(c=>c.id===b.card.id),second=p.hand.find(c=>c.id===b.second.id);
     Object.freeze(proof.proof);Object.freeze(proof.pots);
-    return targetOf(normalizeBid({...b,card,second,chain:Object.freeze(proof)}));
+    return targetOf(normalizeBid({...b,card,second,chain:Object.freeze(proof),lightChain:g.options.lightChain}));
   }
   function beginTurn(g,rng){
     if(g.options.chain){
@@ -546,10 +652,13 @@
   // Validate all seats before removing any card or chip from a hand.
   function canonical(g,seat,b){
     const p=g.players[seat],target=g.locked?.[seat];
-    if(!legalTarget(p,b))throw Error('Invalid bid');
+    // Never trust a claimed move, cost or historical event on the wire.
+    const reroute=rerouteTarget(g,seat,b?.pot);
+    if(!legalTarget(p,reroute?{...b,pot:target.pot}:b))throw Error('Invalid bid');
+    if(reroute&&(b.second!=null||b.chain||b.power||b.wait))throw Error('Reroute needs one unmodified card');
     const card=p.hand.find(c=>c.id===b.card?.id);
     if(!card)throw Error('Card not in hand');
-    if(target&&(b.chip!==target.chip||(b.pot!==target.pot&&!canFake(g,seat))))throw Error('Target locked');
+    if(target&&(b.chip!==target.chip||(b.pot!==target.pot&&!canFake(g,seat)&&!reroute)))throw Error('Target locked');
     if(b.wait!==undefined&&(typeof b.wait!=='boolean'||(b.wait&&!canWait(g,b))))throw Error('Invalid WAIT');
     if(b.power!==undefined&&(typeof b.power!=='boolean'||(b.power&&!canPower(g,seat))))throw Error('Invalid gauge');
     let move={seat,card,chip:b.chip,pot:b.pot};
@@ -560,9 +669,12 @@
     }
     if(!matchesLock({...move,chain:b.chain},target))throw Error('Chain locked');
     if(target?.chain)move.chain=target.chain;
+    if(move.chain&&g.options.lightChain)move.lightChain=true;
     if(b.wait)move.wait=true;
     if(b.power&&nextSum(g,0,move.card,move)>0)move.power=true;
-    if(target&&target.pot!==b.pot){move.fake=true;move.announced=target.pot}
+    if(reroute){
+      move.reroute=true;move.rerouteCost=g.options.rerouteCost;move.announced=target.pot;
+    }else if(target&&target.pot!==b.pot){move.fake=true;move.announced=target.pot}
     return move;
   }
   function revealAll(g,bids){
@@ -577,10 +689,12 @@
     }
     for(const b of g.queue){
       const p=g.players[b.seat];
+      if(b.reroute)p.rerouteUsed=true;
       p.hand.splice(p.hand.indexOf(b.card),1);p.chips.splice(p.chips.indexOf(b.chip),1);
       if(b.second){
         p.hand.splice(p.hand.indexOf(b.second),1);
-        p.comboUsed=true;
+        if(g.options.comboMax)p.comboUsed=++p.combos>=g.options.comboMax;
+        else p.comboUsed=true;
       }
     }
     g.phase='reveal';g.position=0;
@@ -625,7 +739,7 @@
     if(penalty){
       p.caught[g.round-1]+=penalty;p.total+=penalty;
       charge(g,p,penalty+(trait(g,b.pot)==='treasure'?2:0));
-      g.pots[b.pot]=freshPot();
+      g.pots[b.pot]=freshPot(g.options.keepCards);
     }
     const event={...b,...previewed,before,penalty,wait:!!b.wait,power:!!b.power,
       fake:!!b.fake,announced:b.announced??b.pot};
@@ -661,7 +775,7 @@
     bids.sort((a,b)=>compare(a,b,turn.lead,g.n,g));
     let bonus=turn.charges?.[play.pot]||0;
     for(const b of bids){
-      sum=(b.card.value===0?nextSum(g,sum,b.card):sum+(b.add??b.card.value)-(b.bonus||0))+bonus;
+      sum=(b.card.value===0?nextSum(g,sum,b.card,{...b,bonus:0}):sum+(b.add??b.card.value)-(b.bonus||0))+bonus;
       bonus=0;count+=size(b);
       const cap=b.limit??limits[b.pot];
       if(b.seat===seat)return sum>=cap?count:0;
@@ -673,6 +787,13 @@
     if(g.phase!=='settled')throw Error('Incomplete reveal');
     if(g.turn===4){
       g.phase=g.round===2?'end':'break';
+      if(g.phase==='end'&&g.options.handTax){
+        const fees=handFees(g);
+        for(const p of g.players){
+          p.handFee=fees[p.seat];
+          p.total+=p.handFee;
+        }
+      }
       if(g.phase==='end'&&g.options.overtime){
         const rank=standings(g),tied=rank.filter(p=>p.total===rank[0].total);
         if(tied.length>1){
@@ -683,6 +804,7 @@
         }
       }
     }else{
+      if(g.options.adaptive)g.caps=nextLimits(g);
       g.turn++;beginTurn(g,rng);
     }
   }
@@ -695,8 +817,8 @@
     return 1+g.players.filter(p=>p.total<g.players[seat].total||p.seat===g.duel?.winner).length;
   }
   const api={limits,deck,create,startRound,compare,moves,legal,reveal,resolveNext,advance,standings,perspective,decide,
-    nextSum,exchange,lock,rank,rainbowSave,traits,perks,heroes,limit,preview,priority,
-    capacity,canPower,canWait,canFake,lockAll,revealAll,choicesFor,comboKind,normalizeBid,chainOptions,
+    nextSum,playValue,exchange,lock,rank,rainbowSave,traits,perks,heroes,limit,nextLimits,preview,priority,
+    capacity,handFees,canPower,canWait,canFake,canReroute,isReroute,lockAll,revealAll,choicesFor,comboKind,normalizeBid,chainOptions,
     publicTarget,canonical};
   if(typeof module!=='undefined')module.exports=api;
   else root.Rush=api;

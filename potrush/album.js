@@ -115,7 +115,7 @@ const Album=(()=>{
     const rows=recent.map(r=>'<div class="al-history"><b class="'+(r.rank===1?'al-won':'')+'">'+
       (r.tied?'공동 ':'')+r.rank+'위</b><span>'+r.n+'인 · '+levels[r.level]+'</span><span>'+(r.duel?'연장':'')+'</span><b>'+r.total+'장</b></div>').join('');
     return '<div class="al-banner">'+faces(save.avatar)+'<div><b>'+games+'전 '+wins+'승</b><span>승률 '+(games?Math.round(wins/games*100)+'%':'–')+'</span></div>'+backsides(save.back)+'</div>'+
-      '<div class="al-numbers">'+[['현재 연승',streak],['최고 연승',best],['최소 획득',low===null?'–':low+'장']].map(([label,n])=>'<div>'+label+'<b>'+n+'</b></div>').join('')+'</div>'+
+      '<div class="al-numbers">'+[['현재 연승',streak],['최고 연승',best],['최저 합계',low===null?'–':low+'장']].map(([label,n])=>'<div>'+label+'<b>'+n+'</b></div>').join('')+'</div>'+
       '<h3>최근 경기</h3>'+(rows||'<div class="al-empty">첫 경기를 마치면 홍여우를 만날 수 있어요.</div>')+
       '<p class="al-note">공동 우승도 1승으로 기록해요.</p>';
   }

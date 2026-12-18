@@ -86,3 +86,8 @@
   .md-copy strong{margin:0;padding:4px 7px;font-size:14px}.md-art{max-height:92px}
   #modal.md-welcome #content{padding-block:10px 16px}
 }
+.md-strategy{color:#dbeeed;font-size:14px;line-height:1.5;word-break:keep-all;display:grid;gap:5px;margin:0 2px 14px}
+.md-strategy b{color:var(--aqua);margin-right:5px}
+.md-strategy>div+div b{color:#ffda8c}
+@media(max-width:525px){.md-strategy{font-size:13px}.md-ruleline{padding-bottom:10px}}
+@media(max-height:720px){.md-strategy{font-size:12px;margin-bottom:8px}.md-row{min-height:42px;padding-block:3px}.md-row button{min-height:36px}}

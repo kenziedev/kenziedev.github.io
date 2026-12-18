@@ -249,3 +249,17 @@
   #hand.previewing .handcard[aria-pressed=true]::before{animation:cardCheck .18s ease-out}
   @keyframes cardCheck{from{transform:scale(.5)}70%{transform:scale(1.15)}}
 }
+.routeTitle{font-weight:bold;color:#ffe29a}
+.divert{gap:7px}
+.divert button,.divert #delayPlay{font-size:clamp(11px,6.3cqw,15px);padding:6px 1px;white-space:nowrap;line-height:1.22;min-width:0}
+.divert .backRoute{background:#325368}
+@media(max-height:660px),(max-width:700px){
+ .routeTitle{font-size:12px}
+ .routes.divert{margin-top:4px;gap:6px}
+ .routes.divert button,.routes.divert #delayPlay{font-size:clamp(11px,5.7cqw,13px);padding:5px 0}
+ #controls:has(.divert) #commit{padding-block:4px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .routeTitle{display:none}
+ .routes.divert button,.routes.divert #delayPlay{font-size:11px;letter-spacing:-.4px}
+}

@@ -2,7 +2,7 @@
 // Keep the two game modes distinct from the choice of who sits at a classic table.
 const Modes=(()=>{
   const label=mode=>mode==='rogue'?'로그라이크':'클래식';
-  const defaults=()=>({blind:true,wait:true,fake:true,gauge:true,reserve:true,refill:true,combo:true,chain:true});
+  const defaults=()=>({blind:true,wait:true,fake:true,gauge:true,reserve:true,refill:true,combo:true,chain:true,comboMax:2,adaptive:true,lightChain:true,keepCards:true,handTax:true,reroute:true});
   const offline=()=>!!window.RUSH_FILES||!/^https?:$/.test(location.protocol);
   function row(id,title,values,chosen){
     return '<div class="md-row"><span>'+title+'</span><div class="md-picks" role="group" aria-label="'+title+'" id="md-'+id+'">'+
@@ -53,7 +53,7 @@ const Modes=(()=>{
     const cardText=offline()?'AI와 한 판':'AI전 · 친구 대전';
     const active=!start&&g.phase!=='end';
     openModal('modes','게임 모드','<div class="md-picker">'+
-      (start?'<div class="md-wordmark" tabindex="-1" aria-label="팟 러시">POT <em>RUSH</em></div><div class="md-tagline">두 라운드 동안 카드를 가장 적게 가져가면 승리!</div>':'')+
+      (start?'<div class="md-wordmark" tabindex="-1" aria-label="팟 러시">POT <em>RUSH</em></div><div class="md-tagline">두 라운드 합산 점수가 가장 낮으면 승리!</div>':'')+
       '<div class="md-list">'+
       tile('classic',tableArt(),'족보를 모아<br>연쇄 폭발을 노려요',cardText,active&&g.mode==='classic')+
       tile('rogue',journeyArt(),'강화를 골라<br>네 관문에 도전',rogue,active&&g.mode==='rogue')+
@@ -71,10 +71,11 @@ const Modes=(()=>{
       '<span class="md-friends" aria-hidden="true">'+heroFace('cat')+heroFace('frog')+'</span>'+
       '<span><b>친구 대전</b><small>'+Online.info()+'</small></span>'+icon('people')+'</button>';
     openModal('classic','클래식 · 4인전','<div class="md-config">'+
-      '<div class="md-ruleline">'+chip(3)+'<span><b>6장 시작 · 매 턴 1장 보충</b><br>라운드마다 한 번, 두 장을 함께 낼 수 있어요.</span></div>'+
+      '<div class="md-ruleline">'+chip(3)+'<span><b>손패 6장 · 매 턴 1장 보충 · 라운드당 콤보 2회</b><br>한도 14 · 18 · 22로 시작해요. 터진 팟은 한도가 오르고, 카드가 쌓인 팟은 내려가요.</span></div>'+
       '<div class="comboExamples" aria-label="칩 공개 전에 예약하는 연쇄">'+
       '<div><span class="examples">'+[3,16,8,21].map(c=>card(Rush.deck[c])).join('')+'</span><span><strong>투페어</strong><small>다른 한 곳 +2</small></span></div>'+
       '<div><span class="examples">'+[5,18,31].map(c=>card(Rush.deck[c])).join('')+'</span><span><strong>트리플</strong><small>다른 두 곳 +2</small></span></div></div>'+
+      '<div class="md-strategy"><div><b>우회 1회</b> 4턴에 색 칩을 공개한 뒤 다른 팟에 한 장을 낼 수 있어요. 카드에 +2가 붙어요.</div><div><b>손패 벌점</b> 끝에 가장 많이 남기면 +2장, 공동 최다는 +1장씩. 모두 같으면 0장이에요.</div></div>'+
       '<div class="md-solo">'+row('level','AI 난이도',levels,level)+speedRow()+
       '<button id="md-start" class="action">AI전 시작</button></div>'+invitation+
       '<button id="md-home" class="textbtn">모드 목록</button></div>');
