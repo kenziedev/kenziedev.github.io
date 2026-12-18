@@ -101,7 +101,9 @@ const Online=(()=>{
     }
     if(!old||old.match!==data.match||old.phase==='lobby'){
       $('onReturn')?.remove();
-      if(ours())dialog.close();
+      // A guest can miss the lobby between two polls on a quick rematch.
+      // Dismiss the previous game's results or history before the timer starts.
+      if(dialog.open)dialog.close();
       sound(0);
     }else if(ours()&&showing==='room'&&panelKey!==roomKey())roomPanel();
     if(pendingErrors)tell('다시 연결됐어요.');
