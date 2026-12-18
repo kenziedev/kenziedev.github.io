@@ -128,6 +128,10 @@ function presentOnline(recapMine=''){
     playTurn(epoch);
     return;
   }
+  // net.step belongs to this room and match. A new turn, reconnect,
+  // replay or rematch must never pick a card on the player's behalf.
+  const previewId=d.phase==='card'&&net.step===d.turn+':chip'&&!net.revealing
+    ?selection.card?.id:undefined;
   net.step=d.turn+':'+d.phase;
   g=d.game;g.mode='online';
   if(d.phase==='end'){
@@ -138,7 +142,7 @@ function presentOnline(recapMine=''){
     endBoard();
     return;
   }
-  beginBet();
+  beginBet(previewId);
   if(d.phase==='card')Pulse.play('lock');
   if(recapMine&&d.phase==='chip'&&!d.submitted){
     const nextRound=d.turn===5;

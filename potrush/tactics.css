@@ -174,3 +174,23 @@
   .nextHand{display:block;margin:1px 0 0;padding:0;border:none}
   #settings .short{font-size:13px}
 }
+
+/* Before chips are revealed, the mint check is visible to this player only. */
+#hand.previewing .handcard[aria-pressed=true]{
+  transform:translateY(-15%);z-index:1;
+}
+#hand.previewing .handcard[aria-pressed=true]::after{
+  border-color:var(--aqua);box-shadow:0 0 0 2px #064943,0 0 16px #69efd578;
+}
+#hand.previewing .handcard[aria-pressed=true]::before{
+  content:"";position:absolute;top:-5px;right:-4px;width:clamp(19px,2.1vw,30px);
+  aspect-ratio:1;z-index:2;pointer-events:none;background:var(--aqua)
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%2308292c' d='M1 5h2v1h1v1h1V6h1V5h1V4h1V3h1V2h2v3h-1v1H9v1H8v1H7v1H6v1H4V9H3V8H2V7H1z'/%3E%3C/svg%3E")
+  center/85% no-repeat;border:2px solid #063a3b;border-radius:4px;box-shadow:0 2px #021b22;
+}
+#hand.previewing .handcard[aria-pressed=true] .number{background:var(--aqua);box-shadow:0 0 0 2px #064943}
+#ticker.previewing #phase,#ticker.previewing #message b{color:var(--aqua)}
+@media(prefers-reduced-motion:no-preference){
+  #hand.previewing .handcard[aria-pressed=true]::before{animation:cardCheck .18s ease-out}
+  @keyframes cardCheck{from{transform:scale(.5)}70%{transform:scale(1.15)}}
+}

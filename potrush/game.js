@@ -68,8 +68,12 @@ const finalTurn=()=>g.round===2&&g.turn===4;
 const needLock=()=>g.options.blind&&!g.locked;
 const complete=()=>selection.chip!==null&&selection.pot!==null&&(needLock()||!!selection.card);
 const leadBadge=s=>g.lead===s?'<span class="lead" title="완전 동률 시 우선">선</span>':'';
-function clearChoice(){
-  selection={card:null,chip:g.locked?.[0].chip??null,pot:g.locked?.[0].pot??null,wait:false,power:false};
+function clearChoice(previewId){
+  // A chip reveal can replace every hand object online. Only carry the
+  // locally previewed card across this turn's reveal, never a tactic or bid.
+  const target=g.locked?.[0];
+  const card=target&&previewId!=null?g.players[0].hand.find(c=>c.id===previewId)??null:null;
+  selection={card,chip:target?.chip??null,pot:target?.pot??null,wait:false,power:false};
 }
 function launchMatch({mode,n,level,options,seed,names:roster}){
   if(Online.active())return Online.open();
@@ -86,8 +90,8 @@ function defaultMatch(){
     level:[0,1,2].includes(prefs.level)?prefs.level:1,options:Modes.defaults()});
   g.preview=true;
 }
-function beginBet(){
-  playing=fast=false;clearChoice();tension(0);clearFocus();Mood.clear();
+function beginBet(previewId){
+  playing=fast=false;clearChoice(previewId);tension(0);clearFocus();Mood.clear();
   modeHeader();
   $('round').textContent=g.round;$('turn').textContent=g.turn;
   $('game').classList.toggle('final',finalTurn());
@@ -144,7 +148,7 @@ function renderHand(){
   }).join('');
   Array.from($('hand').children).forEach((b,i)=>{
     b.onclick=()=>{if(g.phase!=='bet'||netBusy())return;selection.card=selection.card===p.hand[i]?null:p.hand[i];if(!selection.card||!selection.card.value)selection.power=false;sound(2);refresh()};
-    if(!reduced)b.animate([{opacity:.25,translate:'0 18px'},{opacity:1,translate:'0 0'}],{duration:180,delay:i*40,fill:'backwards'});
+    if(!reduced&&!g.locked)b.animate([{opacity:.25,translate:'0 18px'},{opacity:1,translate:'0 0'}],{duration:180,delay:i*40,fill:'backwards'});
   });
   $('chips').innerHTML=tags.map((k,i)=>'<button class="selectchip '+k+'" aria-label="'+potNames[i]+' 칩" title="'+potNames[i]+' 칩'+(i===3?' · 팟을 직접 선택':'')+'" '+(p.chips.includes(i)&&!g.locked?'':'disabled')+'>'+chip(i)+'</button>').join('');
   Array.from($('chips').children).forEach((b,i)=>b.onclick=()=>chooseChip(i));
@@ -203,26 +207,40 @@ function pots(active=-1){
   });
 }
 function message(status,text){$('phase').textContent=status;$('message').innerHTML=text}
+function previewText(s){
+  const i=s.pot;
+  if(isDark(i))return '합계 미상';
+  const {sum,limit}=Rush.preview(g,{seat:0,...s});
+  return sum>=limit?'<strong>'+(g.pots[i].cards.length+1)+'장 위험</strong>':'<b>'+sum+' / '+limit+'</b>';
+}
 function refresh(){
   const p=g.players[0],s=selection;
   if(s.power&&!brakeUseful())s.power=false;
   if(s.wait&&!Rush.canWait(g,{seat:0,...s}))s.wait=false;
   Array.from($('hand').children).forEach((b,i)=>pressed(b,p.hand[i]===s.card));
   Array.from($('chips').children).forEach((b,i)=>pressed(b,i===s.chip));
-  const action=needLock()?'칩 공개하기':s.wait?'후공으로 제출':isFake()?'페이크 제출':g.locked?'카드 제출':'베팅하기';
+  const previewing=needLock()&&!!s.card;
+  $('hand').classList.toggle('previewing',previewing);
+  $('ticker').classList.toggle('previewing',previewing);
+  const action=previewing?'칩만 공개하기':needLock()?'칩 공개하기':s.wait?'후공으로 제출':isFake()?'페이크 제출':
+    g.locked?(s.card?cardName(s.card):'카드')+' 제출':'베팅하기';
   $('commit').classList.toggle('ready',complete());$('commit').textContent=action;
   if($('swap'))$('swap').disabled=!s.card||p.exchanged;
   actionUI();pots();renderIntel();
+  const crowd=g.locked?1+g.locked.slice(1).filter(b=>b.pot===s.pot).length:0;
   let text;
-  if(s.chip===3&&s.pot===null)text='레인보우 칩을 낼 팟을 선택하세요.';
-  else if(needLock())text=s.pot===null?'칩을 먼저 골라요. 공개 후 카드를 정해요.':potNames[s.pot]+' 팟 · '+(s.chip===3&&g.options.fake?'공개 후 다른 팟으로 바꿀 수 있어요.':'공개하면 칩을 바꿀 수 없어요.');
-  else if(!s.card)text=g.locked?potNames[s.pot]+' 팟에 나 포함 '+(1+g.locked.slice(1).filter(b=>b.pot===s.pot).length)+'명 · 카드를 고르세요.':
+  if(previewing){
+    const target=s.pot===null?(s.chip===3?'레인보우 칩을 낼 팟을 골라요.':'팟을 골라 주세요.'):
+      potNames[s.pot]+' 팟 '+previewText(s)+'<span class="nextHand">칩 공개 후에도 변경 가능</span>';
+    text='<b>'+cardName(s.card)+'</b> · '+target;
+  }else if(s.chip===3&&s.pot===null)text='레인보우 칩을 낼 팟을 선택하세요.';
+  else if(needLock())text=s.pot===null?'팟을 고르세요. 카드를 미리 골라도 돼요.':potNames[s.pot]+' 팟 · '+(s.chip===3&&g.options.fake?'공개 후 다른 팟으로 바꿀 수 있어요.':'공개하면 칩을 바꿀 수 없어요.');
+  else if(!s.card)text=g.locked?potNames[s.pot]+' 팟에 나 포함 '+crowd+'명 · 카드를 고르세요.':
     s.chip===null?(finalTurn()?'마지막 카드와 칩을 확인하세요.':'카드 한 장과 칩 하나를 선택하세요.'):'낼 카드 한 장을 선택하세요.';
   else if(s.chip===null)text=verbose(s.card)+' 선택 · 칩이나 팟을 선택하세요.';
   else{
-    const pot=g.pots[s.pot],{sum,limit}=Rush.preview(g,{seat:0,...s});
     const tag=s.wait?'후공':isFake()?(Rush.priority(g,{seat:0,...s,fake:true})==='rainbow'?'페이크 선공':'페이크'):s.chip===3?(Rush.priority(g,{seat:0,...s})==='rainbow'?'선공':'일반'):'';
-    text=(tag?tag+' · ':'')+potNames[s.pot]+' 팟 · '+(isDark(s.pot)?'합계 미상':sum>=limit?'<strong>'+(pot.cards.length+1)+'장 위험</strong>':'<b>'+sum+' / '+limit+'</b>')+(s.power?' · 브레이크':'');
+    text=(tag?tag+' · ':'')+potNames[s.pot]+' 팟'+(crowd&&!tag&&!s.power?' '+crowd+'명':'')+' · '+previewText(s)+(s.power?' · 브레이크':'');
   }
   if(!needLock()&&g.turn===3&&s.card&&s.chip!==null){
     const next=p.hand.filter(c=>c!==s.card),last=p.chips.find(c=>c!==s.chip);
@@ -235,7 +253,8 @@ function refresh(){
   if(!needLock()&&Rush.canPower(g)&&!s.card&&s.pot!==null&&!s.power){
     text=potNames[s.pot]+' 팟 · 카드 선택 후 <b>브레이크</b> 사용 가능';
   }
-  message(needLock()?'칩 선택':g.locked?'카드 선택':finalTurn()?'마지막 턴':'베팅 차례',text);
+  const phase=previewing?'미리 선택':needLock()?'칩 선택':g.locked?(s.card?'카드 확인':'카드 선택'):finalTurn()?'마지막 턴':'베팅 차례';
+  message(phase,text);
   if(g.mode==='online')renderNetState();
 }
 function submit(){
@@ -247,7 +266,9 @@ function submit(){
   }
   if(g.mode==='online')return sendOnline();
   if(needLock()){
-    Rush.lock(g,{seat:0,...selection},gameRandom);clearChoice();players();renderHand();refresh();Pulse.play('lock');return
+    const {chip,pot,card}=selection;
+    Rush.lock(g,{seat:0,chip,pot},gameRandom);
+    clearChoice(card?.id);players();refresh();Pulse.play('lock');return
   }
   playing=true;Rush.reveal(g,{seat:0,...selection});Mood.clear();
   Pulse.play('deal');showOrder();playTurn(epoch);
@@ -298,7 +319,7 @@ function help(){
     '<p><b>'+potNames[g.special.pot]+' · '+Rush.traits[g.special.id].name+'</b>　'+Rush.traits[g.special.id].desc+'</p>'+
     mine.perks.map(k=>'<p><b>'+Rush.perks[k].name+'</b>　'+Rush.perks[k].desc+'</p>').join(''):'';
   openModal('help','게임 방법','<div class="goal">'+icon('crown')+' 두 라운드 동안 가져간 카드가 가장 적으면 승리!</div>'+
-    '<h3>먼저 칩, 그다음 카드</h3><p>네 턴씩 두 라운드예요. 칩 하나로 팟을 정하고 모두의 목적지를 확인한 뒤 카드 한 장을 내세요. '+
+    '<h3>먼저 칩, 그다음 카드</h3><p>네 턴씩 두 라운드예요. 팟과 카드를 미리 고를 수 있어요. <b>칩만 공개</b>하면 내 카드는 나에게만 보여요. 모두의 칩을 본 뒤 그대로 제출하거나 다른 카드로 바꾸세요. '+
     (g.options.reserve?'<b>5장 중 4장</b>을 내고 남은 한 장은 다음 라운드에 새 카드 4장과 함께 받아요. 마지막에 남은 카드는 버려요.':'이전 게임은 라운드마다 4장을 모두 내요.')+'</p>'+
     '<div class="rulespots">'+tags.map((t,i)=>'<div class="'+t+'">'+chip(i)+'<b>'+potNames[i]+'</b>'+(i===3?'팟 선택':Rush.limit(g,i)+' 이상')+'</div>').join('')+'</div>'+
     '<h3>한도에 닿으면 팟을 가져가요</h3><p>빨강 팟에 4와 3이 있을 때 3을 더하면 10이 돼요. 마지막에 낸 사람이 <b>자기 카드까지 3장</b>을 가져가요. 팟은 즉시 비워지고, 같은 턴에도 다시 터질 수 있어요.</p>'+
@@ -375,7 +396,12 @@ $('close').onclick=dismissPanel;
 dialog.addEventListener('cancel',e=>{e.preventDefault();dismissPanel()});
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissPanel()}});
 $('settings').onclick=setup;$('help').onclick=help;$('history').onclick=turnHistory;$('audio').onclick=soundSettings;
-$('commit').onclick=()=>['end','break'].includes(g.phase)?results():submit();
+$('commit').onclick=e=>{
+  if(['end','break'].includes(g.phase))return results();
+  // A double-click on the chip action must not also play a previewed card.
+  if(e.detail>1&&g.locked)return;
+  submit();
+};
 document.addEventListener('keydown',e=>{
   if(dialog.open||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
   if(playing&&e.code==='Space'&&!e.target.closest('button')){e.preventDefault();pauseReveal();return}
