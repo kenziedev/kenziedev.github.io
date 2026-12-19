@@ -4,7 +4,8 @@
   'use strict';
   const node=typeof module!=='undefined'&&module.exports;
   const R=node?require('./rules.js'):root.Rush;
-  const labels={reroute:'우회',wait:'후공',fake:'페이크',power:'브레이크',rainbow:'레인보우 선공',pair:'페어',straight:'스트레이트',chain:'연쇄',incoming:'연쇄'};
+  const labels={reroute:'우회',wait:'늦게 내기',fake:'팟 바꾸기',power:'브레이크',rainbow:'레인보우로 먼저 내기',pair:'페어',straight:'스트레이트'};
+  const comboName=chain=>chain.kind==='triple'?'트리플':'투페어';
 
   function initial(view,h,pot){
     const first=h.events.find(e=>e.pot===pot);
@@ -73,26 +74,26 @@
 
   // Remove only this attack, preserving the other charges, action order and resets.
   function attackEffects(g,h,a,names=[]){
-    const label=a.kind==='trap'?'덫':a.carried?'이월 연쇄':'연쇄';
+    const label=a.kind==='trap'?'덫':a.carried?'지난 턴 '+(a.label||'효과'):'첫 카드 효과';
     return R.attackDeltas(g,h,a).map(({target,delta,actual,without})=>{
       const who=names[target]||'상대',self=a.seat===target;
       return {kind:a.kind,label,target,delta,actual,without,
         tone:(self?delta<0:delta>0)?'positive':'negative',
-        text:label+' · '+who+' '+(delta>0?'+':'−')+Math.abs(delta)+'장',
-        detail:who+' · '+label+' 없을 때 '+without+'장 / 실제 '+actual+'장'};
+        text:label+' · '+who+' 벌점 '+Math.abs(delta)+'장 '+(delta>0?'더 받음':'덜 받음'),
+        detail:label+' 없이 '+without+'장 · 실제 '+actual+'장'};
     });
   }
   function rewardText(reward){
     if(!reward)return '';
-    if(reward.kind==='refund')return '아무도 안 밟음 · '+(reward.amount?'게이지 +1칸':'게이지 가득');
-    return '덫 적중 · '+(reward.amount?'벌점 −1장':'벌점 이미 0장');
+    if(reward.kind==='refund')return '덫에 아무도 안 걸림 · '+(reward.amount?'게이지 +1칸':'게이지 가득 참');
+    return '덫 적중 · '+(reward.amount?'벌점 −1장':'이미 벌점 0장');
   }
   function carriedSources(g,h){
     const idx=g.history?.indexOf(h)??-1;
     if(idx<1||h.turn===1)return [];
     const prev=g.history[idx-1];
     return prev.events.flatMap(b=>(b.chain?.pots||[]).filter(i=>h.carried?.[i]&&prev.nextCharges?.[i])
-      .map(pot=>({seat:b.seat,pot,kind:'chain',carried:true,value:R.chainBonus(g,b.chain)})));
+      .map(pot=>({seat:b.seat,pot,kind:'chain',carried:true,label:comboName(b.chain),value:R.chainBonus(g,b.chain)})));
   }
   // A public declaration may resolve after its victim. Read only the public
   // chain fields of pending cards. Compare removing each individual source.
@@ -122,7 +123,7 @@
     const traps=h.traps?.filter(a=>a.pot===mine.pot)||[];
     const singleTrap=traps.length===1&&traps[0].value===h.charges?.[mine.pot]?traps[0]:null;
     const source=singleTrap?(singleTrap.seat===seat?'내 덫':(names[singleTrap.seat]||'상대')+'의 덫'):
-      traps.length?'추가 효과':h.carried?.[mine.pot]?'이월 연쇄':'연쇄';
+      '첫 카드 +'+h.charges?.[mine.pot];
     if(h.charges?.[mine.pot])variants.push(['incoming',mine]);
     if(mine.reroute)variants.push(['reroute',{...mine,pot:mine.announced,reroute:false,rerouteCost:0}]);
     if(mine.wait)variants.push(['wait',{...mine,wait:false}]);
@@ -137,7 +138,7 @@
       const replay=compareTurn(view,h,mine,bid,kind);
       if(!replay)continue;
       const without=replay.penalties;
-      const label=kind==='incoming'?source:kind==='rainbow'&&mine.fake?'프리즘 선공':labels[kind];
+      const label=kind==='chain'?comboName(mine.chain):kind==='incoming'?source:kind==='rainbow'&&mine.fake?'프리즘으로 먼저 내기':labels[kind];
       const linked=[];
       let best=null;
       for(const e of h.events){
@@ -147,12 +148,11 @@
         const delta=e.penalty-without[target];
         const self=target===seat;
         if(!self&&best&&Math.abs(best.delta)>=Math.abs(delta))continue;
-        const how=label+(kind==='wait'||kind==='rainbow'||label.endsWith('덫')?'으로':'로');
-        const effect=self?Math.abs(delta)+'장 '+(delta<0?'회피':'더 받음'):
-          (names[target]||'상대')+' '+(delta>0?'+':'−')+Math.abs(delta)+'장';
-        const result={kind,label,text:how+' '+effect,target,delta,actual:e.penalty,without:without[target]};
+        const who=self?'':(names[target]||'상대')+' ';
+        const effect=who+'벌점 '+Math.abs(delta)+'장 '+(delta>0?'더 받음':'덜 받음');
+        const result={kind,label,text:label+' · '+effect,target,delta,actual:e.penalty,without:without[target]};
         if(kind==='chain'){
-          result.detail=(names[target]||'상대')+' · 내 연쇄 +'+R.chainBonus(view,mine.chain)+' 없이 '+result.without+'장 / 실제 '+result.actual+'장';
+          result.detail='첫 카드 +'+R.chainBonus(view,mine.chain)+' 없이 '+result.without+'장 · 실제 '+result.actual+'장';
           result.tone=delta>0?'positive':'negative';
           linked.push(result);
           continue;
@@ -165,9 +165,10 @@
         // changes in the recap and show the actual target in the reveal.
         outcomes.push(...linked);
       }else if(best){
-        const who=best.target===seat?'나':names[best.target]||'상대';
-        const alternative=kind==='pair'||kind==='straight'?'내가 '+mine.card.suit+mine.card.rank+'만 냈다면 '+who:who+' · '+label+' 없이';
-        best.detail=alternative+' '+best.without+'장 / 실제 '+best.actual+'장';
+        const alternative=kind==='pair'||kind==='straight'?mine.card.suit+mine.card.rank+'만 냈다면':
+          kind==='wait'?'원래 순서라면':kind==='fake'||kind==='reroute'?'처음 팟에 냈다면':
+          kind==='rainbow'?'일반 순서라면':kind==='power'?'브레이크를 안 썼다면':label+' 없이';
+        best.detail=alternative+' '+best.without+'장 · 실제 '+best.actual+'장';
         best.tone=(best.target===seat?best.delta<0:best.delta>0)?'positive':'negative';
         outcomes.push(best);
       }else if(kind==='wait'||kind==='power'){
@@ -175,9 +176,9 @@
         // the actual movement or clamped reduction; never invent a save.
         const previous=kind==='wait'?replay.order:R.nextSum(view,0,mine.card,bid);
         const actual=kind==='wait'?h.events.indexOf(mine)+1:mine.sum-mine.before;
-        const value=kind==='power'?'합산값 '+previous+' → '+actual:
-          previous===actual?actual+'번째 유지':previous+'번째 → '+actual+'번째';
-        outcomes.push({kind,label,text:label+' · '+value,detail:'벌점 변화 없음',tone:'neutral'});
+        const value=kind==='power'?'팟에 더한 숫자 '+previous+' → '+actual:
+          previous===actual?'순서 그대로':'순서 '+previous+'번 → '+actual+'번';
+        outcomes.push({kind,label,text:label+' · '+value,detail:'받은 벌점은 같아요.',tone:'neutral'});
       }
     }
     const shots=[...(h.traps||[]),...carriedSources(g,h)];
@@ -218,10 +219,12 @@
     const prior=1+h.events.filter(e=>opening(e)<start).length;
     const place=R.rank(g,0);
     const change=prior===place?place+'위 유지':prior+'위 → '+place+'위';
-    const main='마지막 턴 · 나 '+potNames[mine.pot]+' +'+mine.penalty+'장'+(fee(0)?' · 손패 벌점 +'+fee(0)+'장':'')+' · '+change;
+    const main='마지막 턴 · '+potNames[mine.pot]+' 팟 벌점 '+mine.penalty+'장 · '+change;
+    const hand=fee(0)?g.players[0].hand?.length??g.players[0].handSize:null;
+    const feeText=fee(0)?'손패 '+(hand!=null?hand+'장 ':'')+(fee(0)===2?'단독 최다':'공동 최다')+' · 벌점 +'+fee(0)+'장':'';
     const rival=h.events.reduce((best,e)=>e.seat!==0&&e.penalty>(best?.penalty??mine.penalty)?e:best,null);
     const reward=rewardText(h.trapRewards?.find(r=>!r.seat));
-    return main+(reward?'\n'+reward:'')+(rival?'\n'+names[rival.seat]+' '+potNames[rival.pot]+' +'+rival.penalty+'장':'');
+    return [main,feeText,reward,rival?names[rival.seat]+' · '+potNames[rival.pot]+' 팟 벌점 '+rival.penalty+'장':''].filter(Boolean).join('\n');
   }
   const api={rewardText,hits,attackEffects,review,reviews,summary,chainBurst};
   if(node)module.exports=api;

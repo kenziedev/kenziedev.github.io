@@ -3,19 +3,73 @@ const chainName=c=>c.kind==='twoPair'?'투페어':'트리플';
 const bonusDest=c=>c.pots.map(i=>potNames[i]).join('·');
 const proofText=c=>c.proof.map(cardName).join(' ');
 const claimsPublic=()=>g.locked?.filter(b=>b.chain)??[];
+function miniCards(cards){
+ return '<span class="pairFaces" aria-hidden="true">'+cards.map(c=>'<i class="'+(c.red?'redFace':'')+'">'+c.rank+'<small>'+c.suit+'</small></i>').join('')+'</span>';
+}
+function pairEstimate(bid,chain){
+ const pot=selection.pot;
+ if(pot==null||isDark(pot))return null;
+ return Rush.preview(g,{...bid,plan:null,chain,pot,seat:0});
+}
+function pairGuide(options,plans=null){
+ const sample=value=>Rush.deck.filter(c=>c.value===value);
+ const [card,second,third]=sample(8);
+ const examples=plans||[
+   {kind:'twoPair',bid:{card,second},proof:sample(9).slice(0,2)},
+   {kind:'triple',bid:{card,second},proof:[third]}
+ ];
+ const bid=examples[0].bid,rank=bid.card.rank;
+ const target=plans&&selection.pot!=null&&!isDark(selection.pot)?selection.pot:null;
+ const model={options};
+ const showValue=chain=>{
+   const value=Rush.playValue({...bid,chain},model);
+   if(target==null)return '팟 +'+value;
+   const {sum,limit}=pairEstimate(bid,chain);
+   return g.pots[target].sum+' + '+(sum-g.pots[target].sum)+' = '+sum+(sum>=limit?' · 폭발':'');
+ };
+ const heading=target==null?'':('<div class="pairEstimate">'+potNames[target]+' 팟 한도 '+Rush.limit(g,target)+' · 내가 먼저 낼 때</div>');
+ return '<section class="pairGuide"><div class="pairTitle">'+miniCards([bid.card,bid.second])+'<strong>'+(plans?'':'예시 · ')+rank+' 두 장을 낼 때</strong></div>'+heading+
+  '<div class="pairCase"><div><b>페어</b><strong>'+showValue(null)+'</strong></div><span>'+rank+' 두 장을 직접 눌러요. <span class="pairMath">'+bid.card.value+' + '+bid.second.value+' = '+Rush.playValue({...bid,chain:null},model)+'</span></span></div>'+
+  examples.map(p=>{
+   const triple=p.kind==='triple',extra=Rush.chainBonus(model,p);
+   const remain=p.proof[0].rank+(triple?' 한 장':' 두 장');
+   return '<div class="pairCase '+p.kind+'"><div><b>'+chainName(p)+(plans?'':triple?' · 같은 숫자 3장':' · 두 쌍')+'</b><strong>'+showValue(p)+'</strong></div>'+
+     '<div class="pairKeep">'+miniCards(p.proof)+'<span>'+remain+'은 보여 주고 손에 남겨요.</span></div>'+
+     '<span>'+(triple?'나머지 두 팟의 첫 카드에 각각 ':'다른 팟을 고르면 그 팟의 첫 카드에 ')+'<b>'+extra+'</b>를 더해요.</span></div>';
+  }).join('')+
+  (plans?'':'<div class="pairNote">'+(options.lightChain?'예를 들어 합계가 4, 한도가 18인 팟에 먼저 내면 페어는 20이 되어 터져요. 투페어나 트리플은 12가 돼요. ':'')+'어떤 방법을 써도 팟에는 카드 2장이 쌓여요.</div>')+
+  '</section>';
+}
+function showPairGuide(plans){
+ if(Online.active())return Online.open();
+ const s=selection;
+ const rank=plans.find(p=>p.bid.card.value===s.card?.value)?.bid.card.value??plans[0].bid.card.value;
+ const matching=plans.filter(p=>p.bid.card.value===rank).map(p=>{
+   if(!s.second||s.card.value!==rank||s.second.value!==rank)return p;
+   const live=Rush.chainOptions(g.players[0],{...s,seat:0,pot:s.pot??0}).find(c=>c.kind===p.kind);
+   return live?{...p,bid:s,proof:live.proof}:p;
+ });
+ openModal('pairGuide','내 손패로 비교하기',pairGuide(g.options,matching)+
+   '<p>'+matching.map(chainName).join(' 또는 ')+' 버튼은 칩을 공개하기 전에 누르세요. 팟에는 항상 카드 2장이 쌓여요.</p>'+
+   '<button class="action" id="pairDone">계속하기</button><button class="pairMore" id="pairMore">상대 칩과 전체 규칙 보기</button>');
+ $('pairDone').onclick=()=>dialog.close();
+ $('pairMore').onclick=showIntel;
+}
+function trapHelp(options){
+ const cost=options.trapCost;
+ return '<p><b>덫은 이번 턴에 놓고 다음 턴에 발동해요.</b> 칩 공개 전에 팟을 고르면 칩을 공개할 때 게이지 '+cost+'칸을 써요.</p>'+
+  '<p>다음 턴 시작 때 카드가 <b>3장</b> 쌓여 있으면 그 팟에 처음 내는 카드에 <b>4</b>를 더해요. 예를 들어 6을 내면 10이 돼요.</p>'+
+  '<p>빈 팟은 +1이고 쌓인 카드 한 장마다 1씩 늘어요. 덫 하나당 최대 +9예요. 같은 팟의 덫은 모두 더해요. 내 카드도 걸릴 수 있어요.</p>'+
+  (options.trapRewards?'<p>덫 때문에 상대가 벌점을 더 받으면 <b>내 벌점이 1장 줄어요.</b> 아무도 그 팟에 내지 않으면 게이지 1칸을 돌려받아요. 턴이 끝날 때 덫 하나당 한 번씩만 받아요.</p>':'')+
+  '<p>1라운드 4턴에 놓은 덫은 2라운드 첫 턴에 발동해요. 뒤집어 둔 카드도 세요. 경기 마지막 턴에는 덫을 놓을 수 없어요.</p>';
+}
 function linkRules(){
  if(!g.options.chain)return '';
- const attackHelp=g.options.traps?'<h3>덫과 브레이크</h3><p>칩을 공개하기 전에 덫을 놓으면 공개할 때 게이지 <b>'+g.options.trapCost+'칸</b>을 써요. 4칸을 모으면 칩 공개 후 브레이크를 쓸 수 있어요.</p>'+
- '<p>덫은 <b>다음 턴 첫 카드</b>에만 발동해요. 턴이 시작될 때 팟에 쌓인 카드 수에 1을 더한 만큼 카드 값이 올라요. 0장이면 +1, 4장이면 +5, 최대 +9예요. 여러 덫과 연쇄는 더해서 계산하고, 내 덫에 나도 걸릴 수 있어요.</p>'+
- (g.options.trapRewards?
-   '<p><b>덫 보상</b>　아무도 그 팟에 내지 않으면 게이지 1칸을 돌려받아요. 내 덫으로 상대가 벌점을 더 받으면 내 벌점이 1장 줄어요. 보상은 턴이 끝날 때 덫마다 한 번씩 적용돼요. 게이지는 최대 4칸, 벌점은 최소 0장이에요.</p>':'')+
- '<p>1라운드 마지막에 놓은 덫은 2라운드 첫 턴에 발동해요. 이때 팟에 남은 카드도 세요. 덫은 한 턴 뒤 사라지며 경기 마지막 턴에는 놓을 수 없어요.</p>':'';
- const pair=Rush.chainBonus(g,{kind:'twoPair'}),triple=Rush.chainBonus(g,{kind:'triple'});
- return attackHelp+'<h3>족보 예약</h3><p>칩을 공개하기 전에 족보 버튼을 누르세요. 페어를 직접 고르고 보라색으로 표시된 카드를 눌러도 돼요. 투페어는 연쇄를 보낼 팟도 고르세요. 칩을 공개하면 <b>페어와 팟이 확정</b>돼요. 이후에는 브레이크와 후공만 추가할 수 있어요.</p>'+
- '<p><b>투페어</b>　다른 숫자 한 쌍을 보여 주면 다른 팟 하나에 +'+pair+'<br><b>트리플</b>　같은 숫자 한 장을 더 보여 주면 다른 두 팟에 각각 +'+triple+'</p>'+
- (g.options.lightChain?'<p>족보를 예약하면 <b>두 장을 내도 숫자는 한 번만</b> 더해요. K 두 장을 투페어로 내면 +13, 일반 페어로 내면 +26이에요. 팟이 터지면 두 경우 모두 2장으로 세요.</p>':'')+
- '<p>족보를 보여 줄 때 쓴 여분의 카드는 손에 남아요. 한 라운드에 페어, 스트레이트, 투페어, 트리플을 합쳐 '+comboMax()+'번까지 쓸 수 있어요.</p>'+
- '<p><b>연쇄</b>　해당 팟에 처음 낸 카드에만 적용돼요. 두 장을 함께 내도 한 번만 더해요. 여러 연쇄가 겹치면 모두 더하고, 내 연쇄에 나도 걸릴 수 있어요. 조커나 브레이크를 써도 연쇄로 더해지는 값은 그대로예요.</p><p>아무도 그 팟에 내지 않으면 연쇄는 다음 턴까지 남아요. 라운드가 끝나면 모두 사라져요.</p>';
+ return '<h3>칩 공개 전에 고르는 투페어와 트리플</h3>'+
+ '<p><b>낼 카드 두 장</b>이 그려진 버튼을 누르세요. 투페어는 다른 팟 한 곳을 더 고르세요. 칩을 공개하면 낼 카드와 팟이 확정돼요.</p>'+pairGuide(g.options)+
+ '<p>페어, 연속, 투페어, 트리플은 한 라운드에 모두 합쳐 '+comboMax()+'번까지 쓸 수 있어요.</p>'+
+ '<p><b>다른 팟에 붙는 숫자</b>는 그 팟에 이번 턴 처음 낸 카드에만 더해요. 두 장을 함께 내도 한 번만 더해요. 여러 사람의 효과가 겹치면 모두 더해요. 내 카드도 영향을 받아요. 조커나 브레이크로 이 숫자를 줄일 수는 없어요.</p>'+
+ '<p>아무도 그 팟에 내지 않으면 다음 턴까지 효과가 남아요. 라운드가 끝나면 사라져요.</p>';
 }
 function planCards(){
  const p=g.players[0],s=selection;
@@ -69,22 +123,22 @@ function renderChainBar(){
  let content='';
  if(s.plan){
   const c=s.plan;
-  if(s.pot==null)content='<b>'+chainName(c)+(g.options.lightChain?' +'+s.card.value:'')+' · 낼 팟 선택</b>';
+  if(s.pot==null)content='<b>'+s.card.rank+' 두 장을 낼 팟 선택</b>';
   else if(c.kind==='triple')content='<b>'+bonusDest(s.chain)+' 각각 +'+Rush.chainBonus(g,c)+'</b>';
-  else content='<b>연쇄 선택</b>'+[0,1,2].filter(i=>i!==s.pot).map(i=>'<button class="sidePick '+tags[i]+'" data-side="'+i+'" aria-pressed="'+(s.side===i)+'">'+potNames[i]+' +'+Rush.chainBonus(g,c)+'</button>').join('');
+  else content='<b>첫 카드에 +'+Rush.chainBonus(g,c)+'</b>'+[0,1,2].filter(i=>i!==s.pot).map(i=>'<button class="sidePick '+tags[i]+'" data-side="'+i+'" aria-pressed="'+(s.side===i)+'">'+potNames[i]+' +'+Rush.chainBonus(g,c)+'</button>').join('');
   content+='<button id="noLink" class="noLink">취소</button>';
  }else{
    const ranks=plans.filter(p=>s.card?.value===p.bid.card.value&&(!s.second||s.second.value===s.card.value));
    const show=plans.length>3&&ranks.length?ranks:plans;
-   const label=comboMax()>1?'콤보 '+comboLeft(g.players[0])+'회':'연쇄';
+   const label=comboMax()>1?'콤보 '+comboLeft(g.players[0])+'회':'두 장 내기';
    content=(show.length<=2?'<b>'+label+'</b>':'')+show.map(p=>{
-     const detail=handName(p.bid)+' 제출 · '+proofText(p)+' 공개'+(g.options.lightChain?' · 한 장 값 +'+p.bid.card.value:'');
+     const detail='내는 카드 '+handName(p.bid)+' · 보여 주고 손에 남기는 카드 '+proofText(p)+' · 팟 +'+Rush.playValue({...p.bid,chain:p},g);
      return '<button class="declare '+p.kind+'" data-plan="'+plans.indexOf(p)+'" title="'+detail+'" aria-label="'+chainName(p)+' · '+detail+'">'+
-      '<span>'+chainName(p)+'</span> '+(g.options.lightChain?'+'+p.bid.card.value:p.bid.card.rank+'×2')+'</button>';
+      '<span>'+chainName(p)+'</span>'+miniCards([p.bid.card,p.bid.second])+'</button>';
    }).join('');
  }
- row.innerHTML=content+'<button class="linkInfo" aria-label="족보와 연쇄 규칙">'+icon('help')+'</button>';
- row.querySelector('.linkInfo').onclick=showIntel;
+ row.innerHTML=content+'<button class="linkInfo" aria-label="내 카드로 페어와 효과 비교하기">'+icon('help')+'</button>';
+ row.querySelector('.linkInfo').onclick=()=>showPairGuide(plans);
  row.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>selectPlan(plans[+b.dataset.plan]));
  row.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{
    if(g.locked||!s.plan)return;
@@ -104,33 +158,46 @@ function linkHand(b,c,s){
  const proof=data?.proof.some(k=>k.id===c.id);
  const tag=b.querySelector('.linkTag');
  const offer=armedProof(c,s);
- if(offer){tag.hidden=false;tag.textContent=chainName(offer);tag.className='linkTag activate';b.title=cardName(c)+' · '+chainName(offer)+' 예약';b.setAttribute('aria-label',b.title)}
- if(proof){tag.hidden=false;tag.textContent='공개';tag.className='linkTag proof';b.title=cardName(c)+' · 공개한 뒤 손에 남아요';b.setAttribute('aria-label',b.title)}
+ if(offer){tag.hidden=false;tag.textContent=chainName(offer);tag.className='linkTag activate';b.title=cardName(c)+' · '+chainName(offer)+' 선택';b.setAttribute('aria-label',b.title)}
+ if(data&&(s.card===c||s.second===c)){tag.hidden=false;tag.textContent='내기';tag.className='linkTag played';b.setAttribute('aria-label',cardName(c)+' · 팟에 내는 카드')}
+ if(proof){tag.hidden=false;tag.textContent='남김';tag.className='linkTag proof';b.title=cardName(c)+' · 공개한 뒤 손에 남아요';b.setAttribute('aria-label',b.title)}
  b.classList.toggle('proofCard',!!proof);
  b.disabled=!!g.locked?.[0].chain;
 }
 function linkMessage(s,text){
  if(!g.options.chain)return text;
  if(needLock()&&s.plan){
-   if(s.pot==null)return g.options.lightChain?'<b>'+handName(s)+'</b> 제출 · '+proofText(s.plan)+' 공개 후 유지':'낼 팟을 고르세요 · <b>'+proofText(s.plan)+'</b> 공개 후 유지';
-   const now=potNames[s.pot]+' '+previewText(s);
-   if(!s.chain)return now+' · <b>연쇄</b>를 보낼 팟을 고르세요';
-   if(!g.options.lightChain)return now+' · '+proofText(s.chain)+' 유지 · 칩과 함께 확정';
-   const {sum,limit}=Rush.preview(g,{seat:0,...s});
-   const diff=limit-sum;
-   const tip=diff>0&&diff<=Rush.chainBonus(g,{kind:'twoPair'})?'<strong>첫 카드에 +'+diff+' 이상이면 폭발</strong>':'상대의 연쇄에 따라 달라질 수 있어요.';
-   return now+' · 칩 공개 시 카드 확정<span class="nextHand">'+tip+'</span>';
+   if(s.pot==null)return '<b>'+s.card.rank+' 두 장</b>을 내고 '+s.plan.proof[0].rank+(s.plan.kind==='triple'?' 한 장':' 두 장')+'은 보여만 줘요.';
+   const add=pairEstimate(s,s.plan)?.add??Rush.playValue({...s,chain:s.plan},g);
+   const now='<b>'+potNames[s.pot]+' 팟 +'+add+'</b>';
+   if(!s.chain)return now+' · 다른 팟을 하나 고르세요.';
+   return now+' · '+bonusDest(s.chain)+' 첫 카드'+(s.chain.kind==='triple'?' 각각':'')+' +'+Rush.chainBonus(g,s.plan);
  }
  if(s.card&&g.charges?.[s.pot]>0&&g.locked){
    // Keep the mobile HUD to two lines when the last-chip hint is also present.
-   const note='첫 카드에 +'+g.charges[s.pot]+' 적용';
+   const note='먼저 내면 +'+g.charges[s.pot];
    if(g.options.adaptive&&g.turn===3&&text.includes('class="nextHand"')){
      const last=g.players[0].chips.find(i=>i!==s.chip);
      return text.slice(0,text.indexOf('<span class="nextHand">'))+'<span class="nextHand">첫 카드 +'+g.charges[s.pot]+' 포함 · 다음 '+(last===3?'레인보우':potNames[last])+'</span>';
    }
    return text+'<span class="nextHand">'+note+'</span>';
  }
- if(!g.locked&&!s.card&&planCards().length)return g.options.lightChain?'<b>족보</b>를 고르면 두 장을 내도 한 장 값만 더해요.':'위의 <b>족보 버튼</b>으로 연쇄를 걸거나 평소처럼 내세요.';
+ if(!g.locked&&!s.attack&&(!s.card||s.second&&s.card.value===s.second.value)){
+   const p=planCards().find(p=>!s.card||s.card.value===p.bid.card.value);
+   if(p){
+     const ordinary=Rush.playValue(p.bid,g),special=Rush.playValue({...p.bid,chain:p},g);
+     const pair='<b>'+p.bid.card.rank+' 두 장</b>';
+     if(ordinary===special)return pair+'을 내면 팟에 +'+ordinary;
+     const keep=p.proof[0].rank+(p.kind==='triple'?' 한 장':' 두 장');
+     const bid=s.second?s:p.bid,base=pairEstimate(bid,null);
+     if(base){
+       const alt=pairEstimate(bid,p);
+       const result=x=>'<b>'+x.sum+'/'+x.limit+'</b>'+(x.sum>=x.limit?' 폭발':'');
+       return pair+' → '+potNames[s.pot]+' 예상 '+result(base)+'<span class="nextHand">'+keep+'도 보여 주면 '+result(alt)+'</span>';
+     }
+     return pair+'을 내면 팟에 <b>+'+ordinary+'</b><span class="nextHand">'+keep+'도 보여 주면 <b>+'+special+'</b> ('+chainName(p)+')</span>';
+   }
+ }
  return text;
 }
 function sideBadges(el,index){
@@ -144,20 +211,22 @@ function sideBadges(el,index){
  const tag=el.querySelector('.chainBadge');
  tag.hidden=!(n||pending);
  tag.classList.toggle('dangerTrap',!!n&&!!traps.length);
+ tag.classList.toggle('twoTurns',!!n&&pending);
  tag.classList.toggle('nextTrap',pending&&!n);
  tag.classList.toggle('carried',!!incoming&&!traps.length);
  el.classList.toggle('sideHeat',!!n);
  if(n||pending){
-   const label=traps.length?(n===traps.reduce((s,t)=>s+t.value,0)?'덫':'합계'):incoming?'이월':open?'예약':'첫 카드';
-   const hint=pending?'다음 덫'+(next>1?'×'+next:''):'';
-   tag.textContent=(n?label+' +'+n+(pending?' · ':''):'')+hint;
+   const onlyTraps=traps.length&&n===traps.reduce((s,t)=>s+t.value,0);
+   const label=onlyTraps?(traps.length>1?'덫 '+traps.length+'개':'덫'):incoming&&!traps.length?'지난 턴':'첫 카드';
+   const hint=pending?'다음 턴 덫'+(next>1?'×'+next:''):'';
+   tag.textContent=(n?label+' +'+n+(pending?'\n':''):'')+hint;
    tag.title=(n?'이번 턴 첫 카드 +'+n+' ':'')+(pending?'다음 턴이 시작될 때 쌓인 카드 수로 덫의 위력이 정해져요.':'');
    el.setAttribute('aria-label',el.getAttribute('aria-label')+' · '+tag.textContent);
  }
 }
 function openChains(links){
  if(!links?.length)return '';
- return '<div class="chainList">'+links.map(b=>'<div><strong>'+names[b.seat]+' · '+comboLabel(b)+'</strong> '+potNames[b.pot]+' '+handName(b)+(g.options.lightChain?' (+'+Rush.playValue(b,g)+')':'')+'<br>공개 '+proofText(b.chain)+'　→　<b>'+bonusDest(b.chain)+' +'+Rush.chainBonus(g,b.chain)+'</b></div>').join('')+'</div>';
+ return '<div class="chainList">'+links.map(b=>'<div><strong>'+names[b.seat]+' · '+comboLabel(b)+'</strong> '+potNames[b.pot]+' '+handName(b)+(g.options.lightChain?' (+'+Rush.playValue(b,g)+')':'')+'<br>손에 남김 '+proofText(b.chain)+' · <b>'+bonusDest(b.chain)+' 첫 카드 +'+Rush.chainBonus(g,b.chain)+'</b></div>').join('')+'</div>';
 }
 function chainReview(h){
  const records=h?.attacks||[],live=h?.traps||[];
@@ -196,6 +265,6 @@ function linkReceipt(h,mine){
  if(!mine.chain)return '';
  return mine.chain.pots.map(i=>{
    const occupied=h.events.some(e=>e.pot===i);
-   const n=Rush.chainBonus(g,mine.chain);return potNames[i]+(occupied?' +'+n+' 적용':h.nextCharges?.[i]?' +'+n+' 이월':' 만료');
+   const n=Rush.chainBonus(g,mine.chain);return potNames[i]+(occupied?' +'+n+' 적용':h.nextCharges?.[i]?' +'+n+' 다음 턴':' 종료');
  }).join(' · ');
 }

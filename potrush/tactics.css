@@ -86,7 +86,7 @@
   .match{left:50%;gap:24px}.match div+div{padding-left:24px}
   #settings .long{display:inline}#settings .short{display:none}
   #intel{gap:7px;padding:4px 8px;font-size:clamp(11px,3.15vw,14px)}
-  #intel>b{padding-right:6px;max-width:38%;overflow:hidden;text-overflow:ellipsis}
+  #intel>b{padding-right:6px;max-width:38vw;flex-shrink:0;overflow:hidden;text-overflow:ellipsis}
   #intel .hint{gap:.42em;flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}
   #intel .icon{width:12px}
   .pot.altered .pot-label{font-size:min(3.3vw,1.85dvh)}
@@ -146,6 +146,7 @@
   #player:has(#brake) #swap{padding:2px 8px;font-size:11px}
   .brake{padding:2px 6px 4px;font-size:11px;max-width:88px}
   .brake .charge{margin-top:2px}.brake .charge i{height:5px}
+  #controls{min-width:min(170px,29vw)}
   #controls:has(#delayPlay):has(#chips:not([hidden])){gap:6px}
   #controls:has(#delayPlay) #commit{padding-block:4px}
   #controls:has(#delayPlay) .selectchip{max-width:27px}
@@ -263,3 +264,14 @@
  .routeTitle{display:none}
  .routes.divert button,.routes.divert #delayPlay{font-size:11px;letter-spacing:-.4px}
 }
+.attackRivals>strong{grid-column:1/-1;font-size:1em;color:#b4d5db;margin:0 0 6px}
+#modal[data-panel=gaugeAttack] .modalhead h2{font-size:clamp(16px,4.7vw,22px)}
+@media(max-height:630px) and (orientation:portrait){
+ #modal[data-panel=gaugeAttack] #content{padding:10px 12px}
+ #modal[data-panel=gaugeAttack] .attackRivals{margin-top:8px;padding-block:6px}
+ #modal[data-panel=gaugeAttack] .attackMode{margin:9px 0}
+ #modal[data-panel=gaugeAttack] .attackTargets button{padding:5px 0}
+ #modal[data-panel=gaugeAttack] .attackExplain{margin-top:9px;line-height:1.42}
+ #modal[data-panel=gaugeAttack] .attackFoot{margin-top:6px}
+}
+.attackExplain b{white-space:nowrap}

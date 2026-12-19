@@ -99,11 +99,11 @@ function showLinkedChips(){
     const row=cards=>cards.map(c=>card(c)).join('');
     const proof=b.chain.proof;
     const affected=b.chain.pots.map(p=>potNames[p]).join('·');
-    const description=names[b.seat]+' '+comboLabel(b)+' · 제출 '+handName(b)+' · 보유 '+proof.map(cardName).join(' ')+' · '+affected+' +'+Rush.chainBonus(g,b.chain);
+    const description=names[b.seat]+' '+comboLabel(b)+' · 내는 카드 '+handName(b)+' · 손에 남기는 카드 '+proof.map(cardName).join(' ')+' · '+affected+' 첫 카드 +'+Rush.chainBonus(g,b.chain);
     return '<div class="linkCast" aria-label="'+description+'"><strong>'+names[b.seat]+' · '+comboLabel(b)+'</strong>'+
-      '<div class="linkCards">'+row([b.second,b.card])+'</div><small>보유</small><div class="linkCards kept">'+row(proof)+'</div>'+
+      '<div class="linkCards">'+row([b.second,b.card])+'</div><small>남김</small><div class="linkCards kept">'+row(proof)+'</div>'+
       '<em>'+affected+' +'+Rush.chainBonus(g,b.chain)+'</em></div>';
-  }).join('')+(g.attacks||[]).map(a=>'<div class="linkCast attackCast"><strong>'+names[a.seat]+' · 덫 설치</strong><small>게이지 −'+g.options.trapCost+'</small><em>다음 턴 · '+potNames[a.pot]+'</em></div>').join('');
+  }).join('')+(g.attacks||[]).map(a=>'<div class="linkCast attackCast"><strong>'+names[a.seat]+' · 덫 설치</strong><small>게이지 −'+g.options.trapCost+'칸</small><em>다음 턴 · '+potNames[a.pot]+'</em></div>').join('');
   el.hidden=false;
   bannerTimer=setTimeout(hideBanner,Math.max(1080,1800/speed)+300*(claims.length+(g.attacks?.length||0)-1));
 }
@@ -123,7 +123,7 @@ function showOrder(){
   }
   $('hold').onclick=pauseReveal;$('hold').hidden=g.mode==='online';renderIntel();
   $('skip').onclick=()=>{fast=true;$('skip').disabled=true;resetStage();audioUpdate()};
-  pots();showRace();message('베팅 완료','모두의 베팅이 끝났어요.');tension();
+  pots();showRace();message('제출 완료','이제 순서대로 카드를 공개해요.');tension();
 }
 function showTargets(){
   $('lineup').classList.remove('sealed');players();
@@ -149,8 +149,8 @@ function redirects(){
     const p=moved[0];
     const routes=moved.filter(b=>b.reroute);
     banner('prize',routes.length?'REROUTE!':'FAKE!',moved.length===1?names[p.seat]+' · '+potNames[p.announced]+' → '+potNames[p.pot]:moved.length+'명 팟 변경');
-    if(routes.length)message(routes.length===moved.length?'우회':'우회 · 페이크',routes.map(b=>names[b.seat]).join(' · ')+' 우회 +'+g.options.rerouteCost);
-    else message('페이크',moved.some(b=>Rush.priority(g,b)==='rainbow')?'프리즘으로 선공을 유지했어요.':'팟을 옮긴 레인보우는 선공권을 잃어요.');
+    if(routes.length)message(routes.length===moved.length?'우회':'우회 · 팟 바꾸기',routes.map(b=>names[b.seat]).join(' · ')+' · 카드 값 +'+g.options.rerouteCost);
+    else message('팟 바꾸기',moved.some(b=>Rush.priority(g,b)==='rainbow')?'프리즘 덕분에 팟을 바꿔도 먼저 내요.':'팟을 바꾼 레인보우는 일반 칩과 함께 내요.');
   }
   return true;
 }
@@ -161,18 +161,20 @@ function priority(){
       const el=$('bid'+b.seat);
       el.querySelector('.who').innerHTML='<small>'+(i+1)+'</small>'+names[b.seat];
       if(wild.includes(b))el.classList.add('first');
-      if(b.wait)el.querySelector('.dest').textContent=potNames[b.pot]+' · 후공';
+      if(b.wait)el.querySelector('.dest').textContent=potNames[b.pot]+' · 늦게';
       row.append(el);
     });
   });
   if(wild.length&&!fast){
     const clash=wild.length>1;
     Pulse.play(clash?'clash':'rainbow');
-    banner('prize',clash?'RAINBOW CLASH!':'RAINBOW FIRST!',clash?'레인보우 '+wild.length+'명 · 선공권 대결':names[wild[0].seat]+' 먼저 공개');
+    banner('prize',clash?'RAINBOW CLASH!':'RAINBOW FIRST!',clash?'레인보우 '+wild.length+'명 중 '+names[wild[0].seat]+' 먼저':names[wild[0].seat]+' 먼저 공개');
     if(wild.some(b=>b.seat===3))Mood.show(3,'rainbow',speed);
   }
-  message('공개 순서',g.special?.id==='mirror'?potNames[g.special.pot]+' 거울 팟은 숫자가 작을수록 빨라요.':
-    g.queue.some(b=>b.wait)?'선공 → 일반 → 후공':'선공 → 큰 수 → 빨간 카드 → 선');
+  const labels={rainbow:'먼저 내기',normal:'일반',wait:'늦게 내기'};
+  const groups=[...new Set(g.queue.map(b=>labels[Rush.priority(g,b)]))];
+  message('공개 순서',g.special?.id==='mirror'?potNames[g.special.pot]+' 거울 팟은 작은 수가 먼저예요.':
+    groups.length>1?groups.join(' → '):g.players.some(p=>p.hero==='fox')?'큰 숫자부터 내고, 같으면 여우가 먼저예요.':'큰 숫자부터 내고, 같으면 빨간 무늬가 먼저예요.');
   return wild.length;
 }
 function fly(src,end,c,duration,order=0,reverse=false){
@@ -208,7 +210,7 @@ function comboBeat(b){
     const triple=b.chain.kind==='triple';
     Pulse.play(triple?'clash':'rainbow');
     banner('linked '+(triple?'triple':'twoPair'),triple?'TRIPLE!':'TWO PAIR!',
-      names[b.seat]+' · '+(g.options.lightChain?cardName(b.second)+' '+cardName(b.card)+' · 두 장에 +'+Rush.playValue(b,g):
+      names[b.seat]+' · '+(g.options.lightChain?cardName(b.second)+' '+cardName(b.card)+' → '+potNames[b.pot]+' 팟 +'+Rush.playValue(b,g):
        cardName(b.second)+' + '+cardName(b.card)+' = '+Rush.playValue(b,g)));
   }else{
     Pulse.play(pair?'rise':'rainbow');
@@ -230,7 +232,10 @@ function chargeHit(b,bonus){
   Pulse.play('swap');
   const tag=document.createElement('span');
   tag.className='linkHit';const incoming=(g.traps||[]).filter(a=>a.pot===b.pot);
-  tag.textContent=(incoming.length&&incoming[0].value!==bonus?'총 +':incoming.length?'덫 +':g.carried?.[b.pot]?'이월 연쇄 +':'연쇄 +')+bonus;
+  const claim=g.queue.find(other=>other.chain?.pots.includes(b.pot));
+  const source=incoming.length&&incoming[0].value===bonus?'덫':
+    claim&&Rush.chainBonus(g,claim.chain)===bonus?chainName(claim.chain):'첫 카드';
+  tag.textContent=source+' +'+bonus;
   target.append(tag);tag.style.animationDuration=730/speed+'ms';
   if(reduced)return;
   for(const link of [...g.queue.filter(other=>other.chain?.pots.includes(b.pot)),...incoming]){
@@ -254,7 +259,7 @@ function spotlight(b,pot){
   const spot=$('spot');spot.hidden=false;
   spot.className=tags[b.pot]+(b.pot===2?' left':'');
   // The number of committed cards is private until this player's flip.
-  spot.innerHTML='<span>'+names[b.seat]+' · '+potNames[b.pot]+' 팟</span><b>한도까지 '+(Rush.limit(g,b.pot)-pot.sum)+'</b><strong>+'+(pot.cards.length+(b.chain?2:1))+'장'+(g.options.combo&&!b.chain?' 이상':'')+'</strong>';
+  spot.innerHTML='<span>'+names[b.seat]+' · '+potNames[b.pot]+' 팟</span><b>터지면 벌점</b><strong>+'+(pot.cards.length+(b.chain?2:1))+'장'+(g.options.combo&&!b.chain?' 이상':'')+'</strong>';
   message('위기',b.chain?names[b.seat]+' · '+comboLabel(b)+' 공개':names[b.seat]+'의 카드는?');tension(3);
   if(b.seat===2)Mood.show(2,'nervous',speed);
 }
@@ -271,7 +276,11 @@ function showAttackHit(e,causes){
   const hit=causes[0],mine=hit.seat===0,huge=mine&&hit.delta>=6;
   const effects=causes.filter(a=>a.seat===hit.seat&&a.delta===hit.delta);
   const trap=effects.some(a=>a.kind==='trap');
-  const source=[...new Set(effects.map(a=>a.kind==='trap'?'덫':a.carried?'이월 연쇄':'연쇄'))].join('·');
+  const source=[...new Set(effects.map(a=>{
+    if(a.kind==='trap')return '덫';
+    const chain=g.queue.find(b=>b.seat===a.seat)?.chain;
+    return a.carried?'지난 턴 효과':chain?chainName(chain):'첫 카드 효과';
+  }))].join('·');
   const skin=(trap?'':' byChain')+(huge?' huge':'');
   const strip=document.createElement('div');
   strip.className='hitStrip'+skin+(mine?'':' other');
@@ -333,7 +342,9 @@ function impact(e,stack,prior,wasLead){
   $('lane'+e.seat)?.classList.add('hitLane');
   stack.forEach((c,i)=>fly(target,$('lane'+e.seat),c,285+tier*48,i,true));
   const delta=prior===r?r+'위 유지':prior+'위 → '+r+'위';
-  message(names[e.seat]+' +'+e.penalty+'장',potNames[e.pot]+' 팟 · '+formula(e.before,e.card,e)+'　<strong>'+delta+'</strong>');
+  const carried=stack.filter(c=>!c).length;
+  const note=carried?'1라운드 카드 '+carried+'장 포함':formula(e.before,e.card,e);
+  message(names[e.seat]+' 벌점 +'+e.penalty+'장',potNames[e.pot]+' 팟 · '+note+'　<strong>'+delta+'</strong>');
   if(!e.seat)Mood.show(1,'laugh',speed);
   else Mood.show(e.seat,wasLead&&r>1?'lost':'hit',speed);
   return hit;
@@ -380,7 +391,7 @@ async function playTurn(id){
       }
       if(calc.bonus&&!fast){
         chargeHit(b,calc.bonus);
-        message('추가 +'+calc.bonus,names[b.seat]+' · '+potNames[b.pot]+' 팟　'+formula(pot.sum,b.card,{...b,...calc}));
+        message('첫 카드 +'+calc.bonus,names[b.seat]+' · '+potNames[b.pot]+' 팟　'+formula(pot.sum,b.card,{...b,...calc}));
         if(!await wait(585,id))return;
         target.querySelector('.linkHit')?.remove();
       }
@@ -402,7 +413,7 @@ async function playTurn(id){
       target.querySelector('.value span').textContent=sum;
       target.querySelector('.stack').textContent=stack.length+'장';
       target.querySelector('.potcard').innerHTML=card(stack.at(-1));
-      message('한도 도달',names[b.seat]+' · '+formula(pot.sum,b.card,{...b,...calc})+'　<strong>+'+stack.length+'장</strong>');
+      message('팟 폭발',names[b.seat]+' · '+formula(pot.sum,b.card,{...b,...calc})+'　<strong>벌점 +'+stack.length+'장</strong>');
       const tier=blastTier(stack.length);
       if(tier>=3)Pulse.play('windup');
       if(!await wait([0,245,350,510,630][tier],id))return;
@@ -414,7 +425,7 @@ async function playTurn(id){
     tension();
     if(e.comboCharge&&!fast){
       const label=document.createElement('span');
-      label.className='duoCharge';label.textContent='게이지 +'+e.comboCharge;
+      label.className='duoCharge';label.textContent='게이지 +'+e.comboCharge+'칸';
       bid.append(label);
       if(!reduced)label.style.animationDuration=1050/speed+'ms';
     }
@@ -450,10 +461,10 @@ async function playTurn(id){
     }else if(!fast){
       if(e.comboCharge){
         const ready=!e.seat&&g.players[0].gauge===Rush.capacity(g,0)&&!finalTurn();
-        message('스트레이트',names[e.seat]+' · 게이지 +'+e.comboCharge+(ready?' · 완충':''));
+        message('스트레이트',names[e.seat]+' · 게이지 +'+e.comboCharge+'칸'+(ready?' · 가득 참':''));
         Pulse.play('save');
       }else if(danger&&Rush.priority(g,b)==='rainbow'){
-        message('레인보우',names[b.seat]+' 선점 성공 · '+formula(e.before,e.card,e));
+        message('레인보우',names[b.seat]+' 먼저 내기 · '+formula(e.before,e.card,e));
       }else if(isMagic(b.card)&&!dark)message('특수 조커',potNames[e.pot]+' 팟 · '+formula(e.before,e.card,e));
       else sound(1);
       if(danger&&e.seat)Mood.show(e.seat,'safe',speed);
@@ -468,7 +479,7 @@ async function playTurn(id){
   // the player skips the animation and goes directly to the next turn.
   const showReward=()=>{
     const label=potNames[paid.pot]+(victim?' 덫 적중':' 덫');
-    const text=victim?names[victim.target]+' +'+victim.delta+'장 · 내 벌점 '+(paid.amount?'−1장':'이미 0장'):Insight.rewardText(paid);
+    const text=victim?names[victim.target]+' 벌점 +'+victim.delta+'장 · 내 벌점 '+(paid.amount?'−1장':'이미 0장'):Insight.rewardText(paid);
     message(label,'<span class="trapPayout'+(paid.amount?' credited':'')+'">'+text+'</span>');
   };
   const reviews=Insight.reviews(g,turn,0,names);
@@ -482,22 +493,22 @@ async function playTurn(id){
   const effect=attackMove||insight?.tone==='neutral'?null:insight;
   if(!fast&&(effect||mine.perkEffects?.length)){
     const success=effect?.tone!=='negative';
-    const perk=mine.perkEffects?.join(' · ');
+    const perk=Runs.effectText(mine.perkEffects);
     const headline=effect?({power:'BRAKE',reroute:'REROUTE!',fake:'FAKE',rainbow:'RAINBOW',wait:'WAIT',pair:'PAIR',straight:'STRAIGHT',incoming:'IMPACT'})[effect.kind]:'COMBO';
     if(success)Pulse.play('save');
     banner(success?'rise':'prize',headline,effect?.text||perk);
-    if(effect)message(effect.kind==='incoming'?'연쇄 효과':'내 선택',effect.detail);
+    if(effect)message(effect.kind==='incoming'?'첫 카드 효과':'내 선택',effect.detail);
     else message('강화 발동',perk);
     if(!await wait(1540,id))return;
     hideBanner();
   }
   const ended=g.turn===4,last=finalTurn(),place=Rush.rank(g,0);
   const delta=initial===place?place+'위 유지':initial+'위 → '+place+'위';
-  const recapMine='나 '+potNames[mine.pot]+' +'+mine.penalty+'장 · '+delta;
-  const comboNote=mine.second?comboLabel(mine)+(mine.comboCharge?' · 게이지 +'+mine.comboCharge:''):'';
+  const recapMine=potNames[mine.pot]+' 벌점 '+mine.penalty+'장 · '+delta;
+  const comboNote=mine.second?comboLabel(mine)+(mine.comboCharge?' · 게이지 +'+mine.comboCharge+'칸':''):'';
   recap=Insight.summary(g,turn,names,potNames);
   if(paid)showReward();
-  else message(comboNote||(mine.perkEffects?.length?'강화 발동':'턴 종료'),mine.perkEffects?.join(' · ')||recapMine);
+  else message(comboNote||(mine.perkEffects?.length?'강화 발동':'턴 종료'),Runs.effectText(mine.perkEffects)||recapMine);
   tension(0);
   if(!ended&&g.options.adaptive&&!fast){
     const caps=Rush.nextLimits(g);
@@ -511,22 +522,22 @@ async function playTurn(id){
     if(!fast){
       const charged=g.players.filter(p=>p.handFee);
       players();showRace();renderIntel();
-      message('손패 벌점',charged.length?charged.map(p=>names[p.seat]).join(' · ')+(charged.length>1?' 각':'')+' <strong>+'+charged[0].handFee+'장</strong>':'모두 같은 장수 · 벌점 없음');
+      message('손패 벌점',charged.length?charged.map(p=>names[p.seat]).join(' · ')+' '+charged[0].hand.length+'장 남김 · '+(charged.length>1?'각 ':'')+'<strong>+'+charged[0].handFee+'장</strong>':'모두 같은 수의 카드를 남겨 추가 벌점이 없어요.');
       if(!await wait(1400,id))return;
     }
   }
   if(!ended){
     beginBet();
     if(paid)showReward();
-    else if(attackMove)message(mine.penalty?'나 +'+mine.penalty+'장':'공격 결과',attackLine);
-    else if(insight)message(mine.comboCharge?'게이지 +'+mine.comboCharge:insight.kind==='incoming'?potNames[mine.pot]+' 팟':'내 선택',insight.text+' · '+delta);
+    else if(attackMove)message(mine.penalty?'내 벌점 +'+mine.penalty+'장':'공격 결과',attackLine);
+    else if(insight)message(mine.comboCharge?'게이지 +'+mine.comboCharge+'칸':insight.kind==='incoming'?potNames[mine.pot]+' 팟':'내 선택',insight.text+' · '+delta);
     else if(g.traps?.some(a=>a.seat===0)){
       const a=g.traps.find(a=>a.seat===0);
-      message('내 덫',potNames[a.pot]+' · 첫 카드 +'+a.value+' · 내 벌점 +'+mine.penalty+'장');
+      message('내 덫',potNames[a.pot]+' 첫 카드 +'+a.value+' · 내 카드도 걸려요.');
     }
     else if(mine.chain)message(comboNote,linkReceipt(turn,mine)+' · 내 벌점 +'+mine.penalty+'장');
     else if(comboNote)message(comboNote,recapMine);
-    else if(mine.perkEffects?.length)message('강화 발동',mine.perkEffects.join(' · '));
+    else if(mine.perkEffects?.length)message('강화 발동',Runs.effectText(mine.perkEffects));
     else message(recapMine,needLock()?'다음 칩을 고르세요.':'다음 카드와 칩을 고르세요.');
     if(typeof Coach!=='undefined')Coach.afterTurn(turn);
     return;
@@ -560,7 +571,7 @@ async function playTurn(id){
 async function duelStage(id){
   if(fast)return true;
   Mood.clear();Pulse.play('duel');banner('prize','SHOWDOWN','공동 1위 · 한 장 승부');
-  message('연장전','높은 수 → 빨간 카드 → 다음 선 '+names[g.duel.lead]);
+  message('연장전','큰 숫자 → 빨간 무늬 → '+names[g.duel.lead]+'부터 차례대로');
   const row=$('row');
   row.innerHTML=g.duel.draws.map(b=>'<div class="bid" id="duel'+b.seat+'"><span class="who">'+names[b.seat]+'</span><span class="face">'+back()+'</span><span class="dest">?</span></div>').join('');
   if(!await wait(1500,id))return false;

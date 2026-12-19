@@ -41,3 +41,41 @@
 .handcard:has(.linkTag.activate:not([hidden])){outline:2px solid #edbdff;border-radius:5px}
 @media(max-width:420px){.handcard .linkTag.activate{padding-inline:3px;font-size:10px}}
 .pot .chainBadge.carried{background:#ffd378;box-shadow:inset 0 2px #fff1bb,inset 0 -2px #c89241,0 0 0 2px #462832,0 3px #30182b}
+
+/* Show the pair being played separately from the cards kept in hand. */
+.pairFaces{display:inline-flex;gap:3px;align-items:center;flex:none;vertical-align:middle}
+.pairFaces i{display:inline-flex;justify-content:center;align-items:center;gap:.1em;min-width:1.85em;height:2.15em;border-radius:3px;background:#fff5d9;color:#13243d;font:700 15px/1.1 Galmuri,monospace;box-shadow:0 0 0 1px #061b26,0 2px #07121d,inset 0 -2px #d9c9a0}
+.pairFaces i.redFace{color:#be323c}
+.pairFaces i small{font:700 .93em/1 sans-serif;color:inherit}
+#chainBar .pairFaces i{font-size:.94em;min-width:1.48em;height:1.55em;gap:0}
+#chainBar .pairFaces small{font-size:.76em}
+#hand .handcard[aria-pressed=true] .linkTag.played{visibility:visible}
+.pairGuide{margin:12px 0;font-size:15px;line-height:1.55;text-align:left;color:#e3f0f2;word-break:keep-all;overflow-wrap:anywhere}
+.md-basics .pairGuide{margin:14px 10px;font-size:inherit}
+.pairTitle,.pairCase>div{display:flex;align-items:center;gap:10px}
+.pairTitle{justify-content:center;margin-bottom:12px;color:var(--cream)}
+.pairGuide .pairCase{background:#0b1e2c;border:1px solid #39505b;border-left:4px solid #8cb3bd;border-radius:5px;padding:9px 12px;margin:7px 0}
+.pairCase.twoPair{border-left-color:var(--gold)}
+.pairCase.triple{border-left-color:var(--aqua)}
+.pairGuide .pairCase>div:first-child{justify-content:space-between;font-size:1.1em;margin:0 0 4px;flex-wrap:wrap;gap:2px}
+.pairGuide .pairCase b{color:var(--cream)}
+.pairGuide .pairCase.twoPair b{color:var(--gold)}
+.pairGuide .pairCase.triple b{color:var(--aqua)}
+.pairGuide .pairKeep{margin:6px 0 8px}
+.pairKeep .pairFaces i{font-size:13px}
+.pairEstimate{color:#b3d5da;text-align:center}
+.pairNote{margin:10px 2px;color:#c1dedf}
+.pairMore{display:block;margin:12px auto 0;padding:8px;color:var(--aqua);background:transparent;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:500px){
+ .pairGuide{font-size:14px}
+ .pairGuide .pairCase{padding:8px 10px}
+ .pairGuide .pairKeep{gap:7px}
+ #chainBar:has(.declare:nth-of-type(3)) .pairFaces small{display:none}
+ #chainBar:has(.declare:nth-of-type(3)) .pairFaces i{min-width:1.12em}
+}
+.pairMath{white-space:nowrap}
+#hand .handcard .linkTag.both{padding-inline:3px;font-size:clamp(10px,calc(12 * var(--u)),14px)}
+@media(max-width:700px),(max-height:620px) and (orientation:landscape){
+ #hand .handcard .linkTag.both{padding-inline:2px;letter-spacing:-.6px;font-size:clamp(9px,min(2.6vw,1.55dvh),12px)}
+}
+.pot .chainBadge.twoTurns{white-space:pre;line-height:1.2;text-align:center;top:-9%;padding:2px 5px}

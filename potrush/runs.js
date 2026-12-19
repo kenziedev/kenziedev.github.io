@@ -56,6 +56,11 @@ const Runs=(()=>{
   const perks=(s,map)=>s.path.map((p,i)=>map[i+1][p].perk);
   const seedFor=s=>['rogue',s.id,s.step,s.path.join('')+'x'+s.retries].join('.');
   const goal=g=>g?.mode==='rogue'?targets[Number(g.seed?.split('.')[2])]:undefined;
+  // Keep saved event descriptions compatible with earlier turns and replays.
+  function effectText(labels){
+    return (labels||[]).map(label=>label==='매복 · 3턴 후공'?'매복 · 3턴 늦게 내기':
+      label==='프리즘 · 선공'?'프리즘 · 먼저 내기':label).join(' · ');
+  }
   function label(g){
     if(g?.mode!=='rogue')return '';
     const step=Number(g.seed?.split('.')[2]);
@@ -90,43 +95,54 @@ const Runs=(()=>{
       (i<step?icon('tick'):i===3?icon('crown'):'')+v+'</span>').join('')+'</div>';
   }
   const tileText=t=>potColors[t.pot]+' 팟 · '+Rush.traits[t.trait].name;
-  function combo(key,buffs){
-    if(key==='trace'&&buffs.includes('prism'))return '프리즘으로 먼저 놓고 충전';
-    if(key==='patience'&&buffs.includes('ambush'))return '매복으로 3턴부터 충전 가능';
+  function tileEffect(t){
+    const base=Rush.limits[t.pot];
+    if(t.trait==='low')return '한도가 '+base+'에서 '+(base-3)+'로 낮아져요.';
+    if(t.trait==='chaos')return '1~4턴 한도<b class="run-limits">'+[base,base+3,base-2,base+1].join(' → ')+'</b>';
+    return Rush.traits[t.trait].desc;
+  }
+  function combo(tile,buffs){
+    const key=tile.perk;
+    if(key==='trace'&&buffs.includes('prism'))return tile.trait==='magnet'?
+      '자석 팟으로 바꾸면 프리즘이 발동하지 않아요.':'프리즘 덕분에 팟을 바꿔도 먼저 내요.';
+    if(key==='patience'&&buffs.includes('ambush'))return '매복 덕분에 3턴에도 쓸 수 있어요.';
     if(key==='recycle'&&(buffs.includes('trace')||buffs.includes('patience'))){
-      return (buffs.includes('trace')?'잔상':'숨 고르기')+'와 함께 발동하면 즉시 완충';
+      return (buffs.includes('trace')?'잔상과':'숨 고르기와')+' 함께 쓰면 4칸 즉시 완충';
     }
     return '';
   }
   function pathButton(t,i,buffs){
-    const perk=Rush.perks[t.perk],hint=combo(t.perk,buffs);
+    const perk=Rush.perks[t.perk],hint=combo(t,buffs);
     return '<button id="run-path-'+i+'" class="run-path">'+
       '<strong>'+perk.name+'</strong><span>'+perk.desc+'</span>'+
       (hint?'<small>'+hint+'</small>':'')+
       '<span class="run-cost"><b>'+chip(t.pot)+tileText(t)+'</b>'+
-      (t.trait==='chaos'?'':'<span>'+Rush.traits[t.trait].desc+'</span>')+'</span></button>';
+      '<span>'+tileEffect(t)+'</span></span></button>';
   }
   function rogueScreen(s,saved,live){
     const step=s.step,choice=step>s.path.length;
     const map=routes(s),tile=map[step][s.path.at(-1)??0],buffs=perks(s,map);
-    const goal=step===3?'우승 시 완주':targets[step]+'위 이내 통과';
+    const goal=step===3?'1위로 완주':targets[step]+'위까지 통과';
+    const chaosNote='예정된 한도가 이미 쌓인 합계보다 낮거나 같으면 그 합계에 1을 더해 한도를 정해요.';
     return '<div class="run-heading '+(step===3?'boss':'route')+'"><b>'+places[step]+'</b><span>'+
       sizes[step]+'인전 · '+difficulties[strength[step]]+' · '+goal+'</span></div>'+track(step)+
       (live?'<button class="action" id="run-resume">'+(live.phase==='break'?'1라운드 결과로 돌아가기':
         live.round+'라운드 '+live.turn+'턴으로 돌아가기')+'</button>':
-        saved&&!choice?'<p class="run-note">경로와 강화는 유지돼요. 턴 진행 상황은 저장되지 않아요.</p>'+
+        saved&&!choice?'<p class="run-note">고른 길과 강화는 그대로예요. 이번 관문은 첫 턴부터 다시 시작해요.</p>'+
           '<button class="action" id="run-start">'+(step+1)+'관문 첫 턴부터 시작</button>':'')+
-      (choice?'<h3>어느 길로 갈까요?</h3><p class="run-note">'+
-        (step===3?'혼돈 팟은 턴마다 기본 한도가 0, +3, −2, +1만큼 변해요. 현재 합계보다 최소 1 높아요.':
-          '강화는 끝까지 유지돼요. 길을 고르면 해당 팟으로 관문을 시작해요.')+'</p>'+
+      (choice?'<h3>강화를 하나 고르면 시작해요</h3><p class="run-note">'+
+        '강화는 나만 끝까지 써요. 팟 규칙은 이번 관문에서 모두에게 적용돼요.</p>'+
         '<div class="run-paths">'+map[step].map((t,i)=>pathButton(t,i,buffs)).join('')+'</div>':
-        '<div class="run-tile">'+chip(tile.pot)+'<div><b>'+tileText(tile)+'</b><span>'+Rush.traits[tile.trait].desc+'</span></div></div>')+
+        '<div class="run-tile">'+chip(tile.pot)+'<div><b>'+tileText(tile)+'</b><span>'+tileEffect(tile)+'</span></div></div>')+
+      (step===3?'<p class="run-note">'+chaosNote+'</p>':'')+
       (buffs.length?'<details class="run-perks"><summary>보유 강화 · '+buffs.map(k=>Rush.perks[k].name).join(' / ')+'</summary>'+
         buffs.map(k=>'<p><b>'+Rush.perks[k].name+'</b> · '+Rush.perks[k].desc+'</p>').join('')+'</details>':'')+
-      (!saved?'<p>판다와 함께 네 관문을 돌파하세요. 관문을 통과할 때마다 다음 길과 강화를 함께 골라요.</p>':'')+
-      (s.version!==2?'<p class="run-note">이전 도전은 기존 패 4장과 연장전 규칙으로 이어집니다.</p>':
-        step===0?'<p class="run-note">매 라운드 5장 중 4장을 내요. 공동 순위도 통과로 인정해요.</p>':'')+
-      '<p class="run-note">재도전 '+s.retries+'회 남음'+(step>=2?' · 1라운드의 팟을 이월해요.':' · 3관문부터 팟이 이월돼요.')+'</p>'+
+      (s.version!==2?'<p class="run-note">이전 도전은 손패 4장으로 시작해요. 공동 1위가 나오면 연장전을 해요.</p>':
+        step===0?'<div class="run-brief"><p>합계가 한도 이상이면 팟이 터져요. 터뜨린 사람이 쌓인 카드만큼 벌점을 받아요.</p>'+
+          '<p>두 라운드 동안 <b>벌점이 적을수록</b> 순위가 높아요. 공동 3위도 통과해요.</p>'+
+          '<p>5장으로 시작해 <b>한 턴에 한 장씩</b> 내요. 남은 한 장은 2라운드로 가져가요.</p></div>':'')+
+      (step>=2?'<p class="run-note">2라운드에도 각 팟의 합계와 카드는 그대로 남아요.</p>':'')+
+      '<p class="run-note">'+(s.retries?'네 관문을 통틀어 한 번만 재도전할 수 있어요.':'재도전을 썼어요. 이번에 탈락하면 도전이 끝나요.')+'</p>'+
       (saved?'':'<button class="action" id="run-start">첫 관문 시작</button>');
   }
   function open(mode,game){
@@ -156,7 +172,7 @@ const Runs=(()=>{
     }
     if(existing)$('run-reset').onclick=()=>{
       openModal(mode,'처음부터 다시 시작','<p>이번 도전의 경로와 강화를 지울까요? 전적과 수집품은 유지돼요.</p>'+
-        '<div class="options"><button id="run-keep" class="opt">계속하기</button><button id="run-clear" class="opt">기록 지우기</button></div>');
+        '<div class="options"><button id="run-keep" class="opt">기존 도전 유지</button><button id="run-clear" class="opt">새 도전 시작</button></div>');
       $('run-keep').onclick=back;
       $('run-clear').onclick=()=>{if(current())write(null);back()};
     };
@@ -175,13 +191,13 @@ const Runs=(()=>{
     let headline,detail,next;
     if(!done){
       if(cleared){
-        s.step++;headline=s.step+'관문 통과';detail='다음 관문의 길과 강화를 선택하세요.';next='경로 선택';
+        s.step++;headline=s.step+'관문 통과';detail='다음 관문에서 쓸 강화와 팟 규칙을 함께 골라요.';next='강화 고르기';
       }else{
-        s.retries--;headline=places[s.step]+' · 재도전';detail='기존 강화는 유지돼요. 이번이 마지막 기회예요.';next='재도전';
+        s.retries--;headline='이번 목표는 '+targets[s.step]+'위 이내예요';detail='같은 관문에 한 번 더 도전할 수 있어요. 고른 강화는 그대로예요.';next='재도전';
       }
     }else{
       headline=cleared?'네 관문 완주!':'도전 종료';
-      detail=cleared?'혼돈의 왕좌에서 우승했어요.':'통과한 관문 '+s.step+'개 · 다음 도전에서는 새 길이 열려요.';
+      detail=cleared?'혼돈의 왕좌에서 우승했어요.':'통과한 관문 '+s.step+'개 · 다음 도전은 항구에서 시작해요.';
       next='새 도전';
     }
     write(done?null:s);
@@ -193,5 +209,5 @@ const Runs=(()=>{
   const nextLabel=g=>outcomes.get(g)?.next||'도전 보기';
   const title=g=>outcomes.get(g)?.title||'';
   function next(g){open(g.mode)}
-  return {open,info,finish,summary,nextLabel,next,label,title,goal};
+  return {open,info,finish,summary,nextLabel,next,label,title,goal,effectText};
 })();

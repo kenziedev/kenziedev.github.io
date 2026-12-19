@@ -212,7 +212,7 @@ const Online=(()=>{
       '<div class="on-tabs options"><button id="onNew" class="opt" aria-pressed="true">방 만들기</button><button id="onFind" class="opt" aria-pressed="false">코드로 입장</button></div>'+
       '<form id="onForm" autocomplete="off">'+
         '<label class="on-field">닉네임<input id="onName" maxlength="7" placeholder="한글 · 영문 · 숫자 1~7자" autocomplete="off" spellcheck="false" required></label>'+
-        '<div id="onCreate" class="on-rules">'+chip(3)+' 4인전 · 콤보 · 연쇄 · 덫 · 우회</div>'+
+        '<div id="onCreate" class="on-rules">'+chip(3)+' 클래식 4인전 · 4턴씩 두 라운드</div>'+
         '<label class="on-field" id="onJoin" hidden>방 코드<input id="onCode" autocapitalize="characters" autocomplete="off" placeholder="코드 6자리" maxlength="6" spellcheck="false"></label>'+
         '<p class="on-sub" id="onDesc">두 명부터 시작할 수 있어요. 빈자리는 AI가 채워요.</p>'+
         '<button id="onGo" type="submit" class="action">방 만들기</button>'+
@@ -304,7 +304,7 @@ const Online=(()=>{
       '<div class="on-seats">'+seats+'</div>'+
       '<div class="on-rules">'+chip(3)+(room.protocol===18?' 덫 2칸 · 브레이크 4칸 · 우회 1회':
         room.protocol===14?' 라운드당 콤보 2회 · 한 판에 우회 1회':
-        room.protocol===13?' 6장 시작 · 매 턴 1장 보충 · 연쇄 콤보':' 칩 공개 · 페이크 · 후공 · 브레이크'+(lobby||room.reserve?' · 한 장 킵':''))+'</div>'+
+        room.protocol===13?' 6장 시작 · 매 턴 1장 보충 · 두 장 내기':' 칩 공개 · 팟 바꾸기 · 늦게 내기'+(lobby||room.reserve?' · 한 장 남기기':''))+'</div>'+
       (!lobby&&!end&&g.mode==='online'&&!net?.revealing?gaugeAttackDetails():'')+
       (room.phase==='card'&&g.mode==='online'&&!net?.revealing?openChains(claimsPublic()):'')+
       '<p class="on-sub">'+hint+'</p>'+

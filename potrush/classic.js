@@ -10,25 +10,54 @@ function previewBid(b){
  return g.options.lightChain&&b.plan&&!b.chain?{...b,chain:b.plan}:b;
 }
 function potHelp(){
- const adaptive=g.options.adaptive?'<h3>턴마다 바뀌는 한도</h3><p>매 라운드 시작 한도는 '+g.options.bases.map((v,i)=>'<b>'+potNames[i]+' '+v+'</b>').join(' · ')+'예요. 턴이 끝나면 터진 팟은 한도가 4 올라요. 한 번도 터지지 않고 카드가 남은 팟은 2 내려가요. 빈 채로 유지된 팟은 그대로예요.</p>'+
- '<p>한도는 시작값보다 최대 4 높아지거나 6 낮아져요. 현재 합계보다 최소 1 높게 유지돼요. 한 턴에 여러 번 터져도 한도는 턴이 끝난 뒤 한 번만 바뀌어요.</p>':'';
+ const adaptive=g.options.adaptive?'<p>라운드마다 '+g.options.bases.map((v,i)=>'<b>'+potNames[i]+' '+v+'</b>').join(' · ')+'로 시작해요.</p>'+
+ '<p><b>터진 팟</b>은 다음 턴에 한도가 최대 4 올라요. 한 턴에 여러 번 터져도 한 번만 올라요.</p>'+
+ '<p><b>터지지 않고 카드가 남은 팟</b>은 보통 2 내려가요. 예를 들어 한도가 18이고 합계가 16이면 17까지만 내려가요. 한도는 합계보다 항상 1 이상 커요. 빈 채로 있으면 그대로예요.</p>'+
+ '<p>시작 한도보다 최대 4 높아지거나 6 낮아져요.</p>':'';
  const carry=g.options.keepCards?'<h3>팟에 남은 카드</h3><p>2라운드 첫 턴에는 팟에 남은 카드를 뒤집고 합계를 0으로 돌려요. 그 팟이 터지면 뒤집어 둔 카드도 함께 가져가요.</p>':'';
  return adaptive+carry;
 }
+// Shared by the first-game menu and the in-game rulebook.
+function ruleSection(label,body){
+ return body?'<details class="ruleSection"><summary>'+label+'</summary><div>'+body+'</div></details>':'';
+}
+function potExample(limit){
+ const sum=limit-3;
+ return '<div class="potExample"><div><strong>'+sum+' / '+limit+'</strong><span>팟에 카드 2장</span></div>'+
+  '<div><b>왼쪽은 합계, 오른쪽은 한도</b><span>내가 3을 먼저 내면 <span class="pairMath">'+sum+' + 3 = '+limit+'</span></span></div></div>'+
+  '<p>합계가 한도에 닿거나 넘으면 팟이 터져요. 내가 터뜨리면 쌓인 카드 2장과 방금 낸 1장을 가져가서 <b>벌점 3장</b>을 받아요. 팟은 바로 비워져요.</p>';
+}
+function brakeHelp(capacity=4,reduction=3){
+ return '<p>팟을 터뜨려 카드 3장을 받으면 게이지도 3칸 차요. 가져간 카드 한 장당 한 칸이에요. <b>'+capacity+'칸</b>을 모으면 칩을 공개한 뒤 브레이크를 누를 수 있어요.</p>'+
+ '<p>브레이크는 팟에 더할 숫자를 최대 '+reduction+' 줄여요. <b>7을 내면 7 − '+reduction+' = '+(7-reduction)+'</b>로 줄어요. 순서는 7로 정해요. 0보다 작아지지는 않아요.</p>'+
+ '<p>카드를 내기 전에 다시 누르면 취소돼요. 실제로 숫자를 줄였을 때만 게이지를 모두 써요.</p>';
+}
+function turnHelp(options){
+ return '<ol class="playSteps"><li><b>팟을 고르세요.</b> 같은 색 칩이 선택돼요. 칩은 라운드마다 색별로 한 번씩 써요. 레인보우 칩은 어느 팟이든 갈 수 있어요.</li>'+
+  (options.blind?'<li><b>칩을 공개하세요.</b> 상대가 고른 팟이 보여요. 미리 고른 카드는 바꿀 수 있어요.'+(options.chain?' 투페어와 트리플은 이때 카드와 팟이 확정돼요.':'')+'</li>':'')+
+  '<li><b>카드를 고르고 내세요.</b> 예상 합계는 내가 먼저 낼 때의 숫자예요. 상대가 먼저 내면 달라질 수 있어요.</li></ol>';
+}
+function handPenaltyHelp(){
+ return '<p>경기가 끝났을 때 손에 남은 카드가 가장 많은 사람에게만 벌점을 더해요. <b>혼자 가장 많으면 2장</b>, 여럿이 같으면 그 사람마다 <b>1장</b>이에요. 모두 같으면 0장이에요.</p>'+
+  '<p>예를 들어 5장, 5장, 4장, 3장이 남으면 5장씩 남긴 두 사람만 벌점 1장씩 받아요. 주황색 ‘최다’는 지금 손에 카드가 가장 많다는 뜻이에요. 마지막 턴에는 지금 손패로 예상한 추가 벌점을 표시해요.</p>';
+}
 function handHelp(){
- return g.options.handTax?'<h3>마지막 손패 벌점</h3><p>2라운드 마지막 턴이 끝나면 손에 카드가 가장 많이 남은 사람은 <b>+2장</b>, 공동 최다는 <b>각자 +1장</b>을 더해요. 네 명 모두 같으면 벌점이 없어요. 손패 표시가 주황색이면 현재 최다예요. 콤보를 쓰면 손패를 한 장 더 줄일 수 있어요.</p>':'';
+ return g.options.handTax?'<h3>마지막 손패 벌점</h3>'+handPenaltyHelp():'';
 }
 function roundPotNote(){
- return g.options.keepCards?'팟에 남은 카드는 그대로 두고 합계만 0으로 돌려요.':g.options.carry?'남은 팟은 2라운드까지 이월돼요.':'라운드가 끝나면 남은 팟은 비워요.';
+ return g.options.keepCards?'팟에 남은 카드는 뒤집어 두고 합계만 0으로 돌려요. 나중에 터지면 뒤집은 카드도 벌점에 포함돼요.':g.options.carry?'팟의 카드와 합계가 그대로 이어져요.':'팟에 남은 카드를 모두 치워요.';
 }
 function refillCopy(){
- return '6장으로 시작해 마지막 턴을 제외하고 매 턴 한 장씩 받아요. 2라운드에도 남은 패를 그대로 쓰고 한 장만 더 받아요.';
+ return '손에 카드 6장을 들고 시작해요. 한 장을 내든 두 장을 내든 다음 턴에 새 카드 1장을 받아요. 2라운드 첫 턴도 마찬가지예요.';
+}
+function basicComboHelp(){
+ return '<p>카드 한 장을 누르면 함께 낼 수 있는 카드가 빛나요. 그중 한 장을 더 누르세요. 선택한 카드를 다시 누르면 선택이 풀려요.</p>'+
+  '<p><b>페어</b>는 같은 숫자 두 장이에요. 하트 4와 클로버 4를 내면 팟에 8을 더해요.</p>'+
+  '<p><b>연속(스트레이트)</b>은 무늬가 같고 숫자가 이어지는 두 장이에요. 하트 3과 하트 4를 내면 팟에 7을 더하고 게이지 1칸을 얻어요. A는 1이라서 K와 이어지지 않아요. 조커는 혼자만 낼 수 있어요.</p>';
 }
 function comboHelp(){
- const math=g.options.lightChain?'페어와 스트레이트는 두 장을 더하고, 예약한 투페어와 트리플은 한 장의 숫자만 더해요. ':'두 장을 더해요. ';
- return linkRules()+'<h3>라운드당 콤보 '+comboMax()+'회 · 한 번에 두 장</h3><p><b>페어</b>는 무늬가 다른 같은 숫자 두 장이에요. <b>스트레이트</b>는 같은 무늬의 연속 두 장이고 공개 후 브레이크 한 칸을 얻어요. A는 1이고 K와 이어지지 않아요. 조커는 혼자만 낼 수 있어요.</p>'+
- '<p>표시된 카드를 차례로 누르세요. 선택한 카드를 다시 누르면 그 장만 빠져요. 다른 숫자를 누르면 한 장으로 바뀌어요.</p>'+
- '<p>레인보우와 후공을 먼저 적용하고 두 장 중 큰 카드로 순서를 정해요. 같은 숫자면 빨간 무늬가 우선이에요. '+math+'폭발과 브레이크는 <b>한 번씩만</b> 적용해요. 터지면 내 두 장까지 가져가고, 보충은 한 장이에요.</p>';
+ return '<h3>두 장 내기 · 라운드당 '+comboMax()+'번</h3>'+basicComboHelp()+
+ '<p>두 장 중 큰 숫자로 순서를 정해요. 예를 들어 3과 4를 같이 내면 4로 순서를 정하고 팟에는 7을 더해요. 팟이 터지면 내 카드 두 장도 벌점에 포함돼요.</p>'+linkRules();
 }
 function partners(c){
  if(!g.options.combo||g.players[0].comboUsed||routing())return [];
@@ -57,7 +86,7 @@ function paintCombo(b,c,s,p){
  if(chosen&&s.second)links=[];
  const pair=links.some(x=>Rush.comboKind(c,x)==='pair');
  const run=links.some(x=>Rush.comboKind(c,x)==='straight');
- const text=pair&&run?'둘 다':pair?'페어':run?'연속':'';
+ const text=pair&&run?'페어·연속':pair?'페어':run?'연속':'';
  const badge=b.querySelector('.linkTag');
  badge.textContent=text;badge.hidden=!text;badge.className='linkTag '+(pair&&run?'both':pair?'pair':'run');
  b.classList.toggle('partner',!!s.card&&!chosen&&!!text);
@@ -80,9 +109,9 @@ function roundRecap(end){
  if(!g.options.refill)return '';
  const me=g.players[0],events=g.history.flatMap(h=>h.events),doubles=events.filter(e=>e.second);
  const plays=doubles.filter(e=>!e.seat),linked=doubles.filter(e=>e.chain).length;
- return '<div class="drawSummary">'+(!end?'<b>손패 '+me.hand.length+'장 유지 · 1장 보충'+(g.options.combo?' · 콤보 회복':'')+'</b>':
- '<b>클래식 · 4인전</b>')+
- (g.options.combo?'<span>내 콤보 '+plays.length+'회　/　전체 '+doubles.length+'회'+(g.options.chain?' · 연쇄 '+linked+'회':'')+'</span>':'')+'</div>';
+ return '<div class="drawSummary">'+(!end?'<b>남은 '+me.hand.length+'장 + 새 카드 1장'+(g.options.combo?' · 콤보 '+comboMax()+'회':'')+'</b>':
+ '')+
+ (g.options.combo?'<span>내 콤보 '+plays.length+'회 · 전체 '+doubles.length+'회'+(linked?' · 투페어·트리플 '+linked+'회':'')+'</span>':'')+'</div>';
 }
 function historyFaces(e){
  return '<span class="faceList">'+comboCards(e).map(c=>'<span class="tinyface '+(c.red?'hot':'')+'">'+(c.value?cardName(c):'★')+'</span>').join('')+'</span>';

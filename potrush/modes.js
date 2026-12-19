@@ -61,7 +61,7 @@ const Modes=(()=>{
     if(Online.active())return Online.open();
     const practice=g.tutorial&&!start,first=start&&!Coach.done();
     const active=!start&&g.phase!=='end';
-    const art=tile('classic',tableArt(),'족보를 모아<br>연쇄 폭발을 노려요',offline()?'AI와 한 판':'AI전 · 친구 대전',active&&g.mode==='classic')+
+    const art=tile('classic',tableArt(),'팟이 터지지 않게<br>카드를 내세요',offline()?'AI와 한 판':'AI전 · 친구 대전',active&&g.mode==='classic')+
       tile('rogue',journeyArt(),'강화를 골라<br>네 관문에 도전',Runs.info('rogue',g),active&&g.mode==='rogue');
     const tour=first?'<button id="tour" class="md-intro">'+icon('cards')+
       '<span><b>첫판 연습하기</b><small>8턴으로 배우는 기본 규칙</small></span></button>':
@@ -72,7 +72,7 @@ const Modes=(()=>{
       '<button data-mode="classic" class="minor">클래식 새 경기</button>'+
       '<button id="endLesson" class="textbtn">연습 그만두기</button></div>';
     const welcome='<div class="md-wordmark" tabindex="-1" aria-label="팟 러시">POT <em>RUSH</em></div>'+
-      '<div class="md-tagline">팟을 터뜨리면 쌓인 카드가 벌점이 돼요. <br>두 라운드 후 벌점이 가장 적으면 승리!</div>';
+      '<div class="md-tagline">팟을 터뜨리면 쌓인 카드 한 장당 벌점 1장!<br>두 라운드 후 벌점이 가장 적으면 승리!</div>';
     openModal('modes',practice?'첫판 연습':'게임 모드',practice?pause:
       '<div class="md-picker">'+(start?welcome:'')+(first?tour:'')+
       '<div class="md-list">'+art+'</div>'+controls+(first?'':tour)+'</div>');
@@ -89,18 +89,13 @@ const Modes=(()=>{
   }
   function basicRules(){
     const options=defaults();
-    const bonus=kind=>Rush.chainBonus({options},{kind});
     return '<details class="md-basics"><summary>기본 규칙 보기</summary>'+
-      '<div>6장으로 시작해 매 턴 1장씩 받아요. 콤보는 라운드마다 2번까지 쓸 수 있어요.</div>'+
-      '<div>각 팟의 한도는 14, 18, 22로 시작해요. 팟이 터지면 한도가 오르고 카드만 쌓이면 내려가요.</div>'+
-      '<div class="comboExamples" aria-label="칩 공개 전 연쇄 예약">'+
-      '<div><span class="examples" aria-hidden="true">'+[3,16,8,21].map(c=>card(Rush.deck[c])).join('')+'</span><span><strong>투페어</strong><small>다른 팟 하나에 +'+bonus('twoPair')+'</small></span></div>'+
-      '<div><span class="examples" aria-hidden="true">'+[5,18,31].map(c=>card(Rush.deck[c])).join('')+'</span><span><strong>트리플</strong><small>다른 두 팟에 각각 +'+bonus('triple')+'</small></span></div></div>'+
-      '<div><b>덫 '+options.trapCost+'칸</b> 칩을 공개하기 전에 덫을 놓아요. 다음 턴에 그 팟에 처음 낸 카드에만 발동해요. 내 카드도 걸릴 수 있어요.</div>'+
-      '<div class="md-rewards"><span>아무도 밟지 않으면<b>게이지 +1칸</b></span><span>상대 벌점이 늘면<b>내 벌점 −1장</b></span></div>'+
-      '<div><b>브레이크 4칸</b> 칩을 공개한 뒤 카드 값에서 최대 3을 뺄 수 있어요.</div>'+
-      '<div><b>우회</b> 한 판에 한 번, 4턴에 색 칩을 공개한 뒤 다른 팟으로 옮길 수 있어요. 카드 값에 2가 더해져요.</div>'+
-      '<div><b>손패 벌점</b> 마지막에 손패가 가장 많으면 벌점 2장, 공동 최다는 1장씩 받아요. 모두 같으면 벌점이 없어요.</div></details>';
+      '<div>'+potExample(14)+turnHelp(options)+'</div>'+
+      ruleSection('카드 두 장을 같이 내려면?', '<p>한 라운드에 두 번까지 두 장을 함께 낼 수 있어요. '+refillCopy()+'</p>'+basicComboHelp()+'<p>투페어와 트리플은 칩을 공개하기 전에 버튼을 눌러요.</p>'+pairGuide(options))+
+      ruleSection('덫과 브레이크는 언제 쓰나요?',brakeHelp()+trapHelp(options))+
+      ruleSection('팟을 바꾸려면?', '<p>레인보우 칩을 쓰면 공개한 뒤에도 팟을 바꿀 수 있어요. 바꾸면 일반 카드와 같은 순서로 내요.</p><p>색 칩이라면 4턴에 <b>우회</b>를 쓸 수 있어요. 두 라운드를 통틀어 한 번이에요. 5를 내면 2를 더해 7이 돼요. 우회할 때는 한 장만 내고 브레이크를 쓸 수 없어요. 투페어나 트리플을 골랐다면 팟을 바꿀 수 없어요.</p>')+
+      ruleSection('한도는 왜 바뀌나요?', '<p>빨강 14, 초록 18, 파랑 22로 시작해요. 팟이 터지면 다음 턴에 한도가 최대 4 오르고, 터지지 않고 카드가 남으면 최대 2 내려가요.</p>')+
+      ruleSection('2라운드와 마지막 손패 벌점', '<p>한 라운드는 4턴이에요. 2라운드에 칩 4개를 다시 받고, 팟에 남은 카드는 뒤집어 둬요. 합계는 0이 되지만 팟이 터지면 뒤집은 카드도 가져가요.</p>'+handPenaltyHelp())+'</details>';
   }
   function classic(){
     if(Online.active())return Online.open();

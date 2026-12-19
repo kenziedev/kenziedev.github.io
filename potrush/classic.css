@@ -106,3 +106,27 @@
  #content .drawSummary{padding:6px;font-size:12px;text-align:center;text-wrap:balance}
  #content .goal{font-size:15px}
 }
+
+/* First-game guide and in-game rulebook */
+.potExample{display:flex;align-items:center;gap:13px;padding:12px 14px;border:1px solid #39505b;border-left:4px solid #f08376;background:#0b1e2c;border-radius:6px;font-size:15px;line-height:1.45;word-break:keep-all;text-align:left}
+.potExample>div{display:grid;gap:3px}
+.potExample>div:first-child{flex:none;text-align:center}
+.potExample strong{font-size:1.5em;line-height:1.2;color:var(--gold)}
+.potExample span{color:#d7ebed;font-size:.93em}
+.playSteps{padding-left:1.6em;text-align:left;line-height:1.55;word-break:keep-all}
+.playSteps li{padding:3px 0 5px 3px}
+.playSteps li::marker{color:var(--gold);font-weight:bold}
+.ruleSection{background:#0e2434;border:1px solid #355261;border-radius:6px;margin:7px 0;text-align:left;word-break:keep-all}
+.ruleSection>summary,.md-basics .ruleSection>summary{text-align:left;cursor:pointer;color:var(--aqua);font-weight:bold;padding:12px;font-size:15px;line-height:1.45}
+.ruleSection>div{padding:1px 12px 5px}
+.ruleSection[open]>summary{background:#1b3947;color:var(--gold)}
+.md-basics .ruleSection{margin-inline:9px}
+.md-basics .potExample,.md-basics .ruleSection>summary{font-size:inherit}
+dialog[data-panel=help] #understand{margin-top:14px}
+dialog[data-panel=help] p,.md-basics p{word-break:keep-all;overflow-wrap:anywhere;text-align:left}
+@media(max-width:420px),(max-height:520px){
+ .potExample{padding:9px;gap:9px;font-size:14px}
+ .ruleSection>summary{font-size:14px;padding:10px 8px}
+ .ruleSection>div{padding-inline:8px}
+ .md-basics .ruleSection{margin-inline:5px}
+}

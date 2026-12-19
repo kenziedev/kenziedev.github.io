@@ -13,14 +13,14 @@ const Coach=(()=>{
   const targets=[2,0,1,0,1,2,0];
   const titles=['첫 카드','폭발','순서','페어','투페어','덫','브레이크','마지막 턴'];
   const intro=[
-    '합계가 한도에 도달하면 팟이 터져요',
-    '파랑에 2장이 쌓였어요. 내 벌점은 0장!',
-    '유령이가 빨강을 터뜨려 4장을 받았어요',
-    '개굴이 먼저 6을 내서 내가 5장을 받았어요',
-    '8은 내고 9는 손에 남겨요',
-    '연쇄 +5로 유령이가 2장을 더 받았어요',
-    '3장을 받아 게이지가 다시 찼어요',
-    '덫 적중! 내 벌점이 1장 줄었어요'
+    '왼쪽은 팟의 합계, 오른쪽은 터지는 한도예요',
+    '파랑은 12로 끝나서 한도 22보다 낮았어요',
+    '유령이가 빨강을 터뜨려 4장을 가져갔어요',
+    '개굴이 6을 낸 뒤 내가 5를 내서 터졌어요',
+    '9 두 장은 상대에게 보여 주고 손에 남겨요',
+    '빨강에 5를 더해 유령이의 벌점이 2장 늘었어요',
+    '벌점 3장을 받아 게이지가 가득 찼어요',
+    '내 덫으로 파랑이 터져 내 벌점이 1장 줄었어요'
   ];
   function clear(){
     document.querySelectorAll('.learnNext,.learnMuted').forEach(b=>b.classList.remove('learnNext','learnMuted'));
@@ -43,19 +43,29 @@ const Coach=(()=>{
     const options=[];
     const add=(cond,id,text)=>{if(cond&&!seen.has(id))options.push({id,text})};
     const taxed=finalTurn()&&Rush.handFees(g)[0];
-    add(taxed,'fee','마지막에 손패가 가장 많으면 벌점을 받아요.');
-    add(locked&&Rush.canReroute(g),'route','우회하면 다른 팟에 낼 수 있어요. 카드 값은 +2.');
-    add(locked&&Rush.canPower(g),'brake','브레이크는 카드 값에서 최대 3을 빼요.');
+    add(taxed,'fee','지금 끝나면 남은 카드 때문에 벌점 +'+taxed+'장이에요.');
+    add(locked&&Rush.canReroute(g),'route','우회하면 다른 팟에 내고, 5는 7이 돼요.');
+    add(locked&&Rush.canPower(g),'brake','브레이크를 쓰면 7을 내도 4만 더해요.');
     add(!locked&&g.traps?.length,'live','덫이 있는 팟에 먼저 내면 나도 걸려요.');
+    if(!locked&&g.options.adaptive){
+      const last=g.history.at(-1);
+      if(g.round===2&&g.turn===1&&g.pots.some(p=>p.carriedCount))add(true,'carry','뒤집은 카드도 팟이 터지면 가져가요.');
+      if(last?.round===g.round&&last.limits){
+        const i=last.limits.findIndex((n,i)=>n!==Rush.limit(g,i));
+        if(i>=0){
+          const old=last.limits[i],now=Rush.limit(g,i);
+          add(true,now>old?'capUp':'capDown',potNames[i]+' 팟'+(now>old?'이 터져서':'에 카드가 남아')+' 한도 '+old+' → '+now);
+        }
+      }
+    }
     add(!locked&&Rush.canAttack(g,0,'trap'),'trap','덫은 게이지 2칸, 브레이크는 4칸을 써요.');
-    add(!locked&&planCards().length,'chain','칩 공개 전에 족보를 고르면 연쇄가 발동해요.');
-    add(locked&&s.chip===3,'wild','레인보우로 팟을 바꾸면 선공권을 잃어요.');
+    add(locked&&s.chip===3,'wild','팟을 바꾸면 일반 카드와 같은 순서로 내요.');
     add(!locked&&!count,'preview','칩을 공개한 뒤에도 카드를 바꿀 수 있어요.');
     add(locked&&g.locked.some(t=>t.seat&&t.pot===s.pot),'order','같은 팟에선 보통 큰 숫자부터 내요.');
     add(s.card&&partners(s.card).length&&!s.second,'pair','테두리가 빛나는 카드를 한 장 더 고르세요.');
     add(!locked&&p.hand.some(c=>partners(c).some(d=>d.value===c.value)),'combo','같은 숫자 두 장을 함께 내면 페어예요.');
     add(!locked&&p.hand.some(c=>partners(c).some(d=>d.value!==c.value)),'straight','무늬가 같고 숫자가 이어지면 함께 낼 수 있어요.');
-    add(locked&&Rush.canWait(g,0),'wait','후공을 고르면 일반 카드보다 늦게 내요.');
+    add(locked&&Rush.canWait(g,0),'wait','늦게 내면 앞사람이 팟을 비워 줄 수도 있어요.');
     return options[0];
   }
   function assist(){
@@ -63,7 +73,7 @@ const Coach=(()=>{
     const t=Lesson.index(g),s=selection;
     if(atTurn!==t){showing=null;atTurn=t}
     if(showing&&showing.locked!==!!g.locked)return;
-    if(s.plan||s.attack||s.second||s.power||routing())return;
+    if(s.plan||s.attack||s.second||s.power||routing()||!$('chainBar').hidden)return;
     if(s.card&&(!partners(s.card).length||showing&&showing.id!=='pair'))return;
     if(!showing){
       const h=pickHint();if(!h)return;
@@ -71,7 +81,6 @@ const Coach=(()=>{
       showing={...h,locked:!!g.locked};
 
     }
-    if(showing.id==='chain'&&$('chainBar').hidden)return;
     if(showing.id==='live'&&!g.traps.length)return;
     const info=$('intel');
     showing.inTicker=false;
@@ -106,7 +115,7 @@ const Coach=(()=>{
     $('count').textContent='나가기';
     if(!claim&&!free){plans.hidden=true;info.hidden=false}
     if(n<7&&!((n===5&&pre)||(n===6&&!pre)))$('brake').disabled=true;
-    if(!free&&g.locked&&n===3)$('tactics').innerHTML='<div class="bound">레인보우 · 선공</div>';
+    if(!free&&g.locked&&n===3)$('tactics').innerHTML='<div class="bound">레인보우 · 먼저 내기</div>';
     if(!info.hidden){
       info.classList.add('learnInfo');
       info.innerHTML='<span>'+intro[n]+'</span>';
@@ -114,13 +123,13 @@ const Coach=(()=>{
     if(free){
       if(!pre&&s.card||s.plan||s.second||s.chip===3&&s.pot==null)return true;
       if(pre&&s.pot===null)msg(s.card?'한도와 예상 합계를 비교해 보세요.':'이번엔 직접 팟과 카드를 골라 보세요.');
-      else if(pre)msg('레인보우 칩으로 선공할 수 있어요.');
+      else if(pre)msg('레인보우는 보통 색 칩보다 먼저 내요.');
       else if(!s.card)msg('카드를 고르면 팟마다 예상 합계가 보여요.');
       return true;
     }
     cards.forEach((b,i)=>{
       const c=p.hand[i];
-      b.classList.toggle('learnMuted',!need.includes(c.value)&&!s.plan&&!s.chain);
+      b.classList.toggle('learnMuted',!need.includes(c.value)&&!(claim&&c.value===9)&&!s.plan&&!s.chain);
       if(n<3)b.querySelector('.linkTag').hidden=true;
     });
     if(claim&&pre){
@@ -129,11 +138,11 @@ const Coach=(()=>{
           if(planCards()[+b.dataset.plan].bid.card.value===8)mark(b);
           else b.classList.add('learnMuted');
         });
-        msg('8과 9가 두 장씩 있어요. ‘투페어 +8’을 누르세요.');
+        msg('8과 9가 두 장씩 있어요. 8이 그려진 투페어를 누르세요.');
         return false;
       }
-      if(s.pot!==1){mark($('pot1'));msg('초록을 고르세요. 투페어는 한 장 값만 더해요.');return false}
-      if(s.side!==0){mark(document.querySelector('[data-side="0"]'));msg('‘빨강 +5’를 눌러 연쇄를 걸어 보세요.');return false}
+      if(s.pot!==1){mark($('pot1'));msg('8 두 장을 낼 초록을 고르세요. 9 두 장은 남아요.');return false}
+      if(s.side!==0){mark(document.querySelector('[data-side="0"]'));msg('초록에 16 대신 8만 더해요. ‘빨강 +5’를 눌러요.');return false}
     }
     if(trap&&pre&&s.attack?.pot!==2){
       mark($('brake'));msg('‘덫 놓기’를 눌러 파랑에 덫을 놓으세요.');
@@ -143,27 +152,27 @@ const Coach=(()=>{
       if(s.pot!==goal||s.chip!==(n===3?3:goal)){
         mark($('pot'+goal));
         msg([
-          '파랑 팟을 누르면 파랑 칩이 선택돼요.',
-          '한도가 12로 낮아진 빨강을 고르세요.',
-          '초록을 고르고 카드 순서를 살펴보세요.',
-          '레인보우 칩으로 빨강을 고르세요.',
+          '파랑 팟을 누르세요. 파랑 칩이 선택돼요.',
+          '카드가 남아서 한도가 12로 내려갔어요. 빨강을 누르세요.',
+          '초록을 고르세요. 다른 사람도 초록에 낼 수 있어요.',
+          '레인보우는 어디든 쓸 수 있어요. 빨강을 누르세요.',
           '초록을 고르세요.',
           '덫은 다음 턴에 발동해요. 파랑을 고르세요.',
           '빨강을 고르세요. 한도까지 6이 남았어요.'
         ][n]);return false;
       }
       mark($('commit'));
-      msg(claim?'칩을 공개하면 투페어가 확정돼요.':
+      msg(claim?'빨강에 처음 들어오는 카드에 5를 더해요.':
         trap?'덫을 공개하면 게이지 2칸이 줄어요.':
         n===6?'칩만 공개해 브레이크에 쓸 4칸을 아끼세요.':
         '칩을 공개하면 상대가 고른 팟이 보여요.');
       return true;
     }
-    if(claim){mark($('commit'));msg('빨강에 처음 낸 카드에 5가 더해져요.');return true}
+    if(claim){mark($('commit'));msg('8 두 장을 내 보세요. 초록 합계는 8이 돼요.');return true}
     if(!readyCard){
       cards.forEach((b,i)=>{if(need.includes(p.hand[i].value)&&p.hand[i]!==s.card)mark(b)});
       msg([
-        '7을 눌러 예상 합계를 확인하세요.',
+        '파랑은 22부터 터져요. 7을 눌러 보세요.',
         '유령이도 빨강을 골랐어요. 6이나 7을 내 보세요.',
         '5를 고르세요. 내가 먼저 내면 합계는 10이에요.',
         s.card?'나머지 4도 고르세요.':'숫자 4가 있는 카드 두 장을 고르세요.',
@@ -173,17 +182,17 @@ const Coach=(()=>{
       ][n]);return false;
     }
     if(brake&&!s.power){
-      mark($('brake'));msg('지금 내면 터져요. 브레이크를 눌러 보세요.');return false;
+      mark($('brake'));msg('10 + 7 = 17이라 터져요. 브레이크를 누르세요.');return false;
     }
     mark($('commit'));
     msg([
-      '7을 내 보세요. 팟이 터지지 않으면 벌점도 없어요.',
-      '큰 숫자부터 내요. 순서를 확인해 보세요.',
-      '상대가 먼저 내면 합계가 달라질 수 있어요.',
-      '페어는 두 장의 숫자를 더해요. 4 + 4 = 8',
+      '7은 한도 22보다 작아요. 7을 내 보세요.',
+      '빨강 4 + 내 카드 '+s.card.value+' = '+(4+s.card.value)+'. 큰 숫자부터 내요.',
+      '큰 카드가 먼저 들어오면 10보다 커질 수 있어요.',
+      '4 두 장을 내면 빨강 팟에 8이 더해져요.',
       '',
-      '파랑이 터지면 다음 턴에 덫이 약해져요.',
-      '브레이크로 합계가 3 줄었어요.'
+      '파랑이 비면 다음 턴 덫은 1만 더해요.',
+      '7이 4로 줄어서 합계가 14예요. 이제 안전해요.'
     ][n]);
     return true;
   }
@@ -197,7 +206,7 @@ const Coach=(()=>{
       $('commit').disabled=true;
       $('commit').classList.remove('ready');
       $('commit').classList.add('needs-choice');
-      $('commit').textContent=needLock()?'칩 공개':'카드 제출';
+      $('commit').textContent=needLock()?'칩 공개':'카드 내기';
     }
   }
   function allowed(){return !g.tutorial||valid}
@@ -245,11 +254,11 @@ const Coach=(()=>{
     if(last){prefs.done=true;save()}
     const won=Rush.rank(g,0)===1;
     const play=g.history.at(-1).events.find(e=>!e.seat);
-    const text=last?(play.penalty?'마지막 턴에 팟이 터져 '+play.penalty+'장을 받았어요.':'마지막 턴에 폭발을 피했어요.'):'내 페어로 빨강이 8이 됐어요. 개굴이 8을 더해 팟을 터뜨리고 3장을 받았어요.';
+    const text=last?((play.penalty?'마지막 턴에 팟이 터져 벌점 '+play.penalty+'장을 받았어요.':'마지막 턴에 폭발을 피했어요.')+(g.players[0].handFee?' 남은 카드가 가장 많아 벌점 '+g.players[0].handFee+'장이 더해졌어요.':'')):'내 페어로 빨강이 8이 됐어요. 개굴이 8을 더해 팟을 터뜨리고 3장을 받았어요.';
     const totals=Rush.standings(g).map(p=>'<div class="lessonScore'+(p.seat?'':' mine')+'">'+avatar(p.seat)+names[p.seat]+'<b>'+p.total+'장</b></div>').join('');
     openModal('results',last?'연습 완료':'1라운드 결과','<div class="practiceWrap"><h3>'+
-      (last?(won?'연습 경기 1위!':'최종 '+Rush.rank(g,0)+'위'):'다음은 연쇄와 덫이에요')+'</h3><p>'+text+'</p><div class="lessonScores">'+totals+'</div><p>'+
-      (last?'실전에서는 매 경기 상대의 성향이 달라져요.':'팟에 쌓인 카드는 그대로 두고 합계만 0으로 돌려요. 손패와 게이지도 유지돼요.')+
+      (last?(won?'연습 경기 1위!':'최종 '+Rush.rank(g,0)+'위'):'다음엔 다른 팟을 공격해 봐요')+'</h3><p>'+text+'</p><div class="lessonScores">'+totals+'</div><p>'+
+      (last?'실전에서도 벌점이 가장 적으면 이겨요. 상대의 플레이 방식은 매번 달라져요.':'팟의 합계만 0으로 돌아가요. 남은 카드는 뒤집어 두고 다음에 터지면 함께 가져가요.')+
       '</p><button id="again" class="action">'+(last?'클래식 시작 · 쉬움':'2라운드 시작')+'</button>'+
       '<button id="past" class="minor">턴 기록 보기</button><button id="goHome" class="minor">첫 화면으로</button></div>');
     $('again').onclick=()=>{

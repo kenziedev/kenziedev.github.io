@@ -54,8 +54,8 @@ const Forecast=(()=>{
       const danger=remaining<=0;
       const state=danger?'burst':remaining<=3?'close':'room';
       const amount=pot.cards.length+(action.second?2:1);
-      const note=danger?'폭발 +'+amount+'장':'한도까지 '+remaining;
-      const description='예상 합계 '+sum+', 한도 '+limit+' · '+note;
+      const note=danger?'벌점 '+amount+'장':'한도까지 '+remaining;
+      const description='예상 합계 '+sum+', 한도 '+limit+' · '+(danger?'폭발 · ':'')+note;
       const aria=b.getAttribute('aria-label');
       if(!aria.endsWith(description))b.setAttribute('aria-label',aria+' · '+description);
       const title=description+' ('+formula(pot.sum,action.card,{...action,...calc})+') · 상대가 먼저 내면 합계가 달라질 수 있어요.';

@@ -111,7 +111,7 @@ function renderNetState(){
     message(net.pending?'칩 전송 중':'상대 칩 대기',text);
   }else if(needLock()){
     const declaration=net.data.myDeclaration||selection;
-    message(net.pending?'족보 전송 중':'상대 칩 대기',comboLabel(declaration)+' · '+handName(declaration)+' 확정');
+    message(net.pending?'선택 전송 중':'상대 칩 대기',comboLabel(declaration)+' · '+handName(declaration)+' 확정');
   }else if(net.pending)message('카드 전송 중','선택을 확인하고 있어요.');
   else message('카드 확정',(selection.card?'<b>'+handName(selection)+'</b> · ':'')+
     (g.options.reroute&&Rush.canReroute(g)&&selection.pot!==g.locked[0].pot&&selection.card?potNames[selection.pot]+' 우회 · ':'')+
@@ -208,8 +208,8 @@ function presentOnline(recapMine=''){
   if(recapMine&&d.phase==='chip'&&!d.submitted){
     const nextRound=d.turn===5;
     const carried=g.pots.reduce((n,p)=>n+(p.carriedCount||0),0);
-    if(nextRound)banner('rise','ROUND 2',g.options.keepCards?'팟 '+carried+'장 이월 · 합계 0 · 콤보 회복':
-      g.options.refill?'남은 패 유지 · 1장 보충 · 콤보 회복':g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
+    if(nextRound)banner('rise','ROUND 2',g.options.keepCards?'팟 '+carried+'장 남음 · 합계는 0부터':
+      g.options.refill?'남은 카드에 새 카드 한 장을 더해요.':g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
     const paid=g.history.at(-1)?.trapRewards?.find(r=>!r.seat);
     if(paid)message(potNames[paid.pot]+' 덫','<span class="trapPayout'+(paid.amount?' credited':'')+'">'+Insight.rewardText(paid)+'</span>');
     else message(recapMine,nextRound?'2라운드 시작 · 칩을 고르세요.':'다음 칩을 고르세요.');
