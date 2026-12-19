@@ -22,7 +22,11 @@
       while(hand.length<13)hand.push(pool.pop());
       g.players[seat].hand=hand.slice(0,6);
     }
-    g.draw=Array.from({length:7},(_,i)=>hands.map(hand=>hand[i+6])).flat().concat(pool);
+    g.draw=Array.from({length:7},(_,i)=>hands.map(hand=>hand[i+6])).flat();
+    // The scripted two pair spends four cards. Deal its two extra draws
+    // after every seat has received the ordinary turn-six card.
+    if(g.options.fullChains)g.draw.splice(5*4,0,...pool);
+    else g.draw.push(...pool);
     g.tutorial=true;
   }
   function lock(g,first){

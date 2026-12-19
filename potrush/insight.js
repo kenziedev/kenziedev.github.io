@@ -20,7 +20,7 @@
   }
 
   // Replay the side pot without its starting charge. This works before the
-  // full turn is public and can find a hit one or more cards after the +2.
+  // full turn is public and can find a hit one or more plays after the charge.
   function chainBurst(g,h,event){
     if(!event.penalty||!h.charges?.[event.pot])return false;
     let sum=h.sums[event.pot];
@@ -47,8 +47,8 @@
     // A joker must halve the *new* running sum, not repeat its old delta.
     function replay(bids,check){
       const state=new Map([...start].map(([pot,s])=>[pot,{...s}]));
-      // Only remove this caster's +2. Other players may have charged the same
-      // pot. WAIT, fake and priority can all change who receives the charge.
+      // Only remove this caster's side effect, keeping every card played.
+      // Other players may have charged the same pot.
       if(!check&&kind==='chain')for(const i of mine.chain.pots)state.get(i).bonus=Math.max(0,state.get(i).bonus-R.chainBonus(view,mine.chain));
       if(!check&&kind==='incoming')state.get(mine.pot).bonus=0;
       const penalties=[];
@@ -154,7 +154,8 @@
         const effect=who+'벌점 '+Math.abs(delta)+'장 '+(delta>0?'더 받음':'덜 받음');
         const result={kind,label,text:label+' · '+effect,target,delta,actual:e.penalty,without:without[target]};
         if(kind==='chain'){
-          result.detail='첫 카드 +'+R.chainBonus(view,mine.chain)+' 없이 '+result.without+'장 · 실제 '+result.actual+'장';
+          const source=mine.chain.full?R.size(mine)+'장 제출 · 연쇄':'첫 카드';
+          result.detail=source+' +'+R.chainBonus(view,mine.chain)+' 없이 '+result.without+'장 · 실제 '+result.actual+'장';
           result.tone=delta>0?'positive':'negative';
           linked.push(result);
           continue;

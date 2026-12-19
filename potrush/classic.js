@@ -1,10 +1,17 @@
 'use strict';
 const comboLabel=b=>b?.chain?chainName(b.chain):b?.plan?chainName(b.plan):!b?.second?'':Rush.comboKind(b.card,b.second)==='straight'?(b.third?'3장 연속':'2장 연속'):'페어';
-const comboCards=b=>b.third?[b.card,b.second,b.third]:b.second?[b.card,b.second]:[b.card];
+const comboCards=b=>Rush.cards(b.plan?.full&&!b.chain?{...b,chain:b.plan}:b);
+const newCard=(p,c)=>p.drawnIds?.includes(c.id)||p.drawnId===c.id;
+function refillHint(b){
+ if(!g.options.fullChains||!b.card||b.partial||finalTurn())return '';
+ const bid=previewBid(b),before=g.players[0].hand.length;
+ const n=Rush.refillCount(g,bid,before);
+ return (g.turn===4?'2라운드':'다음 턴')+' '+n+'장 보충 · 손패 '+(before-Rush.size(bid)+n)+'장';
+}
 function handName(b){
  const cards=comboCards(b);
  if(b.second&&Rush.comboKind(b.card,b.second)==='straight')cards.reverse();
- return cards.map(cardName).join(' + ');
+ return cards.map(cardName).join((b.chain||b.plan)?.full?' · ':' + ');
 }
 const comboMax=()=>g.options.comboMax||1;
 const comboLeft=p=>p.comboUsed?0:comboMax()-(p.combos||0);
@@ -52,7 +59,8 @@ function handHelp(){
 function roundPotNote(){
  return g.options.keepCards?'팟에 남은 카드는 뒤집고 합계는 0으로 돌려요. '+(g.options.traps?'덫이 있으면 그만큼 더해요. ':'')+'팟이 터지면 뒤집은 카드도 벌점에 포함돼요.':g.options.carry?'팟의 카드와 합계가 그대로 이어져요.':'팟에 남은 카드를 모두 치워요.';
 }
-function refillCopy(){
+function refillCopy(options){
+ if(options.fullChains)return '처음에는 6장을 받아요. 다음 턴에는 이번에 낸 장수에 따라 카드를 더 받아요.<br><b>1~2장 내면 1장 · 3장 내면 2장 · 4장 내면 3장</b><br>그래도 손패가 3장보다 적으면 3장까지 채워요. 덱이 비면 터진 팟의 카드를 섞어서 다시 써요. 벌점은 그대로예요.';
  return '처음에 6장을 받아요. 몇 장을 내든 다음 턴에 새로 받는 카드는 1장이에요. 2라운드 첫 턴에도 1장을 받아요.';
 }
 function basicComboHelp(options){
@@ -92,9 +100,19 @@ function selectFace(c){
  const s=selection;
  if(g.locked?.[0]?.chain)return;
  if(routing()){s.card=s.card===c?null:c;return}
+ if(s.plan?.full){
+   const included=comboCards(s).some(x=>x.id===c.id);
+   clearPlan();s.card=s.second=null;
+   if(included)return;
+ }
  if(s.plan&&s.plan.proof.some(q=>q.id===c.id)){clearPlan();return}
+ if(s.partial===c){s.partial=null;return}
  const match=armedProof(c,s);
- if(match){selectPlan(match);return}
+ if(match){
+   if(match.full&&match.kind==='twoPair'&&!s.partial){s.partial=c;return}
+   selectPlan(match);return;
+ }
+ s.partial=null;
  if(s.plan)clearPlan();
  if(c===s.card||c===s.second||c===s.third){
    // Removing the middle rank leaves a gap. Keep just the lead card.
@@ -109,7 +127,8 @@ function selectFace(c){
  }else{s.card=c;s.second=s.third=null}
 }
 function paintCombo(b,c,s,p){
- const chosen=c===s.card||c===s.second||c===s.third;
+ const chosen=c===s.card||c===s.second||c===s.third||c===s.partial||
+   !!((s.plan||s.chain)?.full&&(s.plan||s.chain).proof.some(q=>q.id===c.id));
  pressed(b,chosen);
  if(!g.options.combo)return;
  const extend=!chosen&&extendsRun(s,c);
@@ -122,7 +141,7 @@ function paintCombo(b,c,s,p){
  badge.textContent=text;badge.hidden=!text;badge.className='linkTag '+(pair&&run?'both':pair?'pair':'run');
  b.classList.toggle('partner',!!s.card&&!chosen&&!!text);
  b.classList.toggle('double',!!s.second&&chosen);
- const title=verbose(c)+(p.drawnId===c.id?' · 새 카드':'')+(extend?' · 3장 연속으로 함께 내기':links.length?' · '+links.map(cardName).join(', ')+'와 콤보 가능':'');
+ const title=verbose(c)+(newCard(p,c)?' · 새 카드':'')+(extend?' · 3장 연속으로 함께 내기':links.length?' · '+links.map(cardName).join(', ')+'와 콤보 가능':'');
  b.title=title;b.setAttribute('aria-label',title);linkHand(b,c,s);
 }
 function comboReview(h){
@@ -140,7 +159,8 @@ function roundRecap(end){
  if(!g.options.refill)return '';
  const me=g.players[0],events=g.history.flatMap(h=>h.events),doubles=events.filter(e=>e.second);
  const plays=doubles.filter(e=>!e.seat),linked=doubles.filter(e=>e.chain).length;
- return '<div class="drawSummary">'+(!end?'<b>남은 '+me.hand.length+'장 + 새 카드 1장'+(g.options.combo?(g.options.freeRuns?' · 페어 계열 ':' · 콤보 ')+comboMax()+'회':'')+'</b>':
+ const refill=g.history.at(-1)?.events.find(e=>e.seat===0)?.refillCount??1;
+ return '<div class="drawSummary">'+(!end?'<b>남은 '+me.hand.length+'장 + 새 카드 '+refill+'장'+(g.options.combo?(g.options.freeRuns?' · 페어 계열 ':' · 콤보 ')+comboMax()+'회':'')+'</b>':
  '')+
  (g.options.combo?'<span>내 콤보 '+plays.length+'회 · 전체 '+doubles.length+'회'+(linked?' · 투페어·트리플 '+linked+'회':'')+'</span>':'')+'</div>';
 }

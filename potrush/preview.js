@@ -5,7 +5,7 @@
 const Forecast=(()=>{
   function forPot(i){
     const s=selection,lock=g.locked?.[0],chips=g.players[0].chips;
-    if(g.phase!=='bet'||!s?.card||isDark(i))return null;
+    if(g.phase!=='bet'||!s?.card||s.partial||isDark(i))return null;
     const bid={seat:0,...s,pot:i};
     if(!lock){
       if(g.mode==='online'&&netBusy()&&i!==s.pot)return null;

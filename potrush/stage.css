@@ -211,17 +211,24 @@
 .bid .run3 .card:first-child{transform:translate(35%,2%) rotate(6deg) scale(.82);z-index:2}
 .bid .run3 .card:nth-child(2){transform:translateY(-2%) scale(.82);z-index:1}
 .bid .run3 .card:last-child{transform:translate(-35%,2%) rotate(-6deg) scale(.82)}
+.bid .four .card:first-child{transform:translate(43%,3%) rotate(7deg) scale(.74);z-index:3}
+.bid .four .card:nth-child(2){transform:translate(14%,-1%) rotate(2deg) scale(.74);z-index:2}
+.bid .four .card:nth-child(3){transform:translate(-14%,-1%) rotate(-2deg) scale(.74);z-index:1}
+.bid .four .card:last-child{transform:translate(-43%,3%) rotate(-7deg) scale(.74)}
 .bid.now .face.duo{transform:none}
 .bid .duo+.chip{z-index:2}
 #marquee.pair{background:linear-gradient(90deg,#432332f7,#62293c,#432332f7)}
 #marquee .winfx{width:min(13%,68px);animation-iteration-count:1}
 #marquee.straight .winfx{filter:hue-rotate(145deg)}
-#marquee.straight span{white-space:normal;word-break:keep-all}
+#marquee.straight span,#marquee.linked span{white-space:normal;word-break:keep-all}
 #row .duoCharge{position:absolute;top:23%;z-index:3;background:#064138;color:#9fffe8;font-size:clamp(11px,calc(13 * var(--u)),16px);font-weight:bold;white-space:nowrap;padding:2px 5px;box-shadow:0 2px #062727;border:1px solid #57dfc2;border-radius:3px;animation:duoCharge 1s ease-out both}
 @keyframes duoCharge{
   0%{transform:translateY(25%) scale(.75);opacity:.5}
   20%,76%{transform:translateY(-15%);opacity:1}
   100%{transform:translateY(-60%);opacity:0}
+}
+@media(min-width:701px) and (min-height:611px){
+  #lineup.comboTable #row .bid{min-width:calc(116 * var(--u))}
 }
 @media(max-width:700px) and (orientation:portrait), (max-width:570px){
   #lineup.comboTable #row{gap:2vw}
@@ -242,11 +249,17 @@
   #game:has(#lineup.comboTable:not([hidden])) #intel{justify-self:start;left:2vw;top:17dvh;max-width:17vw;padding:5px;white-space:normal;word-break:keep-all;gap:3px;flex-wrap:wrap}
 }
 
-/* Public hand proof stays visibly separate from the two cards being placed. */
-#marquee.linkNotice{top:16%;min-width:0;width:max-content;max-width:98%;padding:9px 16px;gap:4px;background:#112236fa;box-shadow:inset 0 3px #ffe175,inset 0 -3px #aa6944}
+/* Older rooms show cards kept in hand separately from the played cards. */
+#marquee.linkNotice{top:21%;min-width:0;width:max-content;max-width:98%;padding:9px 16px;gap:4px;background:#112236fa;box-shadow:inset 0 3px #ffe175,inset 0 -3px #aa6944}
+/* Keep the full list below the top clipping edge even with four
+   announcements and four concurrent trap reservations. */
+#marquee.linkNotice:has(.linkCast:nth-child(2)){top:25%}
+#marquee.linkNotice:has(.linkCast:nth-child(3)){top:31%}
+#marquee.linkNotice:has(.linkCast:nth-child(5)){top:40%;gap:2px}
 .linkCast,.linkCards{display:flex;align-items:center;justify-content:center;gap:9px}
 .linkCast{width:100%;font-size:clamp(14px,calc(18 * var(--u)),21px)}
-.linkCast strong{color:var(--gold);margin-right:auto}
+.linkCast strong{color:var(--gold);margin-right:auto;white-space:normal;word-break:keep-all}
+.linkCast .linkCards,.linkCast em{flex:none}
 .linkCast em{color:var(--aqua);font-weight:700}
 .linkCast small{color:var(--muted);padding-left:8px;border-left:2px solid #557080}
 .linkCards{gap:3px}
@@ -268,7 +281,7 @@
   100%{opacity:0;transform:translate(-50%,-80%)}
 }
 @media(max-width:560px){
-  #marquee.linkNotice{padding:6px 8px}
+  #marquee.linkNotice{top:22%;padding:6px 8px}
   .linkCast{font-size:clamp(11px,3.2vw,15px);gap:1.25vw}
   .linkCards{gap:1px}
   .linkCards .card{width:6.2vw}

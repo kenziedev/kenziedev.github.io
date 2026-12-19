@@ -17,7 +17,7 @@ const Coach=(()=>{
     '파랑은 12로 끝나서 한도 22보다 낮았어요',
     '유령이가 빨강을 터뜨려 4장을 가져갔어요',
     '개굴이 6을 낸 뒤 내가 5를 내서 터졌어요',
-    '9 두 장은 상대에게 보여 주고 손에 남겨요',
+    '같은 색 칩이라면 9가 8보다 먼저예요',
     '빨강에 5를 더해 유령이의 벌점이 2장 늘었어요',
     '벌점 3장을 받아 게이지가 가득 찼어요',
     '내 덫으로 파랑이 터져 내 벌점이 1장 줄었어요'
@@ -135,14 +135,14 @@ const Coach=(()=>{
     if(claim&&pre){
       if(!s.plan){
         document.querySelectorAll('[data-plan]').forEach(b=>{
-          if(planCards()[+b.dataset.plan].bid.card.value===8)mark(b);
+          if(planCards()[+b.dataset.plan].kind==='twoPair')mark(b);
           else b.classList.add('learnMuted');
         });
-        msg('8과 9가 두 장씩 있어요. 8이 그려진 투페어를 누르세요.');
+        msg('팟에 더할 숫자를 고르세요.');
         return false;
       }
-      if(s.pot!==1){mark($('pot1'));msg('8 두 장을 낼 초록을 고르세요. 9 두 장은 남아요.');return false}
-      if(s.side!==0){mark(document.querySelector('[data-side="0"]'));msg('초록에 16 대신 8만 더해요. ‘빨강 +5’를 눌러요.');return false}
+      if(s.pot!==1){mark($('pot1'));msg('초록 팟에 4장을 내 보세요.');return false}
+      if(s.side!==0){mark(document.querySelector('[data-side="0"]'));msg('‘빨강 +5’를 누르세요.');return false}
     }
     if(trap&&pre&&s.attack?.pot!==2){
       mark($('brake'));msg('‘덫 놓기’를 눌러 파랑에 덫을 놓으세요.');
@@ -162,13 +162,13 @@ const Coach=(()=>{
         ][n]);return false;
       }
       mark($('commit'));
-      msg(claim?'빨강에 처음 들어오는 카드에 5를 더해요.':
+      msg(claim?'빨강 첫 카드에 5를 더해요.':
         trap?'덫을 공개하면 게이지 2칸이 줄어요.':
         n===6?'칩만 공개해 브레이크에 쓸 4칸을 아끼세요.':
         '칩을 공개하면 상대가 고른 팟이 보여요.');
       return true;
     }
-    if(claim){mark($('commit'));msg('8 두 장을 내 보세요. 초록 합계는 8이 돼요.');return true}
+    if(claim){mark($('commit'));msg('4장 내고 다음 턴에 3장 받아요.');return true}
     if(!readyCard){
       cards.forEach((b,i)=>{if(need.includes(p.hand[i].value)&&p.hand[i]!==s.card)mark(b)});
       msg([
@@ -182,7 +182,7 @@ const Coach=(()=>{
       ][n]);return false;
     }
     if(brake&&!s.power){
-      mark($('brake'));msg('10 + 7 = 17이라 터져요. 브레이크를 누르세요.');return false;
+      mark($('brake'));msg('한도에 닿으면 터져요. 브레이크를 누르세요.');return false;
     }
     mark($('commit'));
     msg([
@@ -192,7 +192,7 @@ const Coach=(()=>{
       '4 두 장을 내면 빨강 팟에 8이 더해져요.',
       '',
       '파랑이 비면 다음 턴 덫은 1만 더해요.',
-      '7이 4로 줄어서 합계가 14예요. 이제 안전해요.'
+      '브레이크 적용 후 합계 '+(10+s.card.value-3)+' · 이제 안전해요.'
     ][n]);
     return true;
   }

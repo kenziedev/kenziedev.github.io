@@ -36,7 +36,13 @@ const Deal=(()=>{
   }
   function show(opening){
     const game=$('game'),hand=[...$('hand').children],rate=pace();
-    const count=opening?(g.round===1?hand.length:4):1;
+    // Each seat now refills independently. Opponents' counts are public
+    // outcomes of the last turn; no other player's drawn faces are needed.
+    const previous=g.history.at(-1)?.events;
+    const counts=g.players.map((p,seat)=>opening?(g.round===1?hand.length:4):
+      (previous?.find(e=>e.seat===seat)?.refillCount??1));
+    const waves=Math.max(...counts),total=counts.reduce((sum,n)=>sum+n,0);
+    if(!total)return;
     const width=Math.round(Math.min(85,Math.max(32,hand[0].offsetWidth*(opening?.88:.72))));
     const layer=document.createElement('div');
     layer.id='dealLayer';layer.style.setProperty('--dw',width+'px');
@@ -86,11 +92,13 @@ const Deal=(()=>{
     const move=(x,y,angle,scale)=>'translate3d('+(x-width/2)+'px,'+(y-width*5/7)+'px,0) rotate('+angle+'deg) scale('+scale+')';
     const origin=move(from.x,from.y,-7,1);
     stack.style.transform=origin;
-    const start=opening?125:58,step=opening?64:69,duration=opening?330:355;
-    const end=start+step*(count*g.n-1)+duration;
+    const start=opening?125:58,step=opening?64:Math.min(69,380/total),duration=opening?330:355;
+    const end=start+step*(total-1)+duration;
     const flights=[];
-    for(let k=0;k<count;k++)for(let j=1;j<=g.n;j++){
-      const seat=j%g.n,slots=rack[seat],dest=slots[slots.length-count+k];
+    for(let k=0;k<waves;k++)for(let j=1;j<=g.n;j++){
+      const seat=j%g.n,count=counts[seat];
+      if(k>=count)continue;
+      const slots=rack[seat],dest=slots[slots.length-count+k];
       const shown=dest?.offsetWidth>0;
       const target=shown?dest:$('seat'+seat).querySelector('.avatar');
       const to=center(target);

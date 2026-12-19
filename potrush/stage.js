@@ -99,9 +99,12 @@ function showLinkedChips(){
     const row=cards=>cards.map(c=>card(c)).join('');
     const proof=b.chain.proof;
     const affected=b.chain.pots.map(p=>potNames[p]).join('·');
-    const description=names[b.seat]+' '+comboLabel(b)+' · 내는 카드 '+handName(b)+' · 손에 남기는 카드 '+proof.map(cardName).join(' ')+' · '+affected+' 첫 카드 +'+Rush.chainBonus(g,b.chain);
-    return '<div class="linkCast" aria-label="'+description+'"><strong>'+names[b.seat]+' · '+comboLabel(b)+'</strong>'+
-      '<div class="linkCards">'+row([b.second,b.card])+'</div><small>남김</small><div class="linkCards kept">'+row(proof)+'</div>'+
+    const kept=b.chain.full?'':' · 손에 남기는 카드 '+proof.map(cardName).join(' ');
+    const label=comboLabel(b)+(b.chain.full?' +'+b.card.value:'');
+    const description=names[b.seat]+' '+label+' · 내는 카드 '+handName(b)+kept+' · '+affected+' 첫 카드 +'+Rush.chainBonus(g,b.chain);
+    return '<div class="linkCast" aria-label="'+description+'"><strong>'+names[b.seat]+' · '+label+'</strong>'+
+      '<div class="linkCards">'+row(comboCards(b).reverse())+'</div>'+
+      (b.chain.full?'':'<small>남김</small><div class="linkCards kept">'+row(proof)+'</div>')+
       '<em>'+affected+' +'+Rush.chainBonus(g,b.chain)+'</em></div>';
   }).join('')+(g.attacks||[]).map(a=>'<div class="linkCast attackCast"><strong>'+names[a.seat]+' · 덫 설치</strong><small>게이지 −'+g.options.trapCost+'칸</small><em>다음 턴 · '+potNames[a.pot]+'</em></div>').join('');
   el.hidden=false;
@@ -201,6 +204,7 @@ function revealFace(el,b){
   face.classList.add('shown');
   face.classList.toggle('duo',cards.length>1);
   face.classList.toggle('run3',cards.length===3);
+  face.classList.toggle('four',cards.length===4);
   face.innerHTML=cards.map(c=>card(c)).join('');
   face.setAttribute('role','img');
   face.setAttribute('aria-label',handName(b));
@@ -211,9 +215,13 @@ function comboBeat(b){
   if(b.chain){
     const triple=b.chain.kind==='triple';
     Pulse.play(triple?'clash':'rainbow');
-    banner('linked '+(triple?'triple':'twoPair'),triple?'TRIPLE!':'TWO PAIR!',
-      names[b.seat]+' · '+(g.options.lightChain?cardName(b.second)+' '+cardName(b.card)+' → '+potNames[b.pot]+' 팟 +'+Rush.playValue(b,g):
-       cardName(b.second)+' + '+cardName(b.card)+' = '+Rush.playValue(b,g)));
+    const value=Rush.playValue(b,g);
+    const play=b.chain.full?
+      (triple?b.card.rank+' 세 장 → '+potNames[b.pot]+' 팟 +'+value:
+        value+' 선택 → '+potNames[b.pot]+' 팟 +'+value):
+      g.options.lightChain?cardName(b.second)+' '+cardName(b.card)+' → '+potNames[b.pot]+' 팟 +'+value:
+        cardName(b.second)+' + '+cardName(b.card)+' = '+value;
+    banner('linked '+(triple?'triple':'twoPair'),triple?'TRIPLE!':'TWO PAIR!',names[b.seat]+' · '+play);
   }else{
     Pulse.play(pair?'rise':'rainbow');
     banner(pair?'pair':'prize straight',pair?'PAIR!':b.third?'3-CARD STRAIGHT!':'STRAIGHT!',
@@ -258,7 +266,7 @@ function spotlight(b,pot){
   const spot=$('spot');spot.hidden=false;
   spot.className=tags[b.pot]+(b.pot===2?' left':'');
   // The number of committed cards is private until this player's flip.
-  spot.innerHTML='<span>'+names[b.seat]+' · '+potNames[b.pot]+' 팟</span><b>터지면 벌점</b><strong>+'+(pot.cards.length+(b.chain?2:1))+'장'+(g.options.combo&&!b.chain?' 이상':'')+'</strong>';
+  spot.innerHTML='<span>'+names[b.seat]+' · '+potNames[b.pot]+' 팟</span><b>터지면 벌점</b><strong>+'+(pot.cards.length+(b.chain?Rush.size(b):1))+'장'+(g.options.combo&&!b.chain?' 이상':'')+'</strong>';
   message('위기',b.chain?names[b.seat]+' · '+comboLabel(b)+' 공개':names[b.seat]+'의 카드는?');tension(3);
   if(b.seat===2)Mood.show(2,'nervous',speed);
 }
@@ -403,10 +411,11 @@ async function playTurn(id){
       }
       Pulse.play(isMagic(b.card)?'joker':'flip');
       if(!await wait(danger?320:165,id))return;
-      // Fan left, centre and right. The highest card lands last, on top.
-      const faces=bid.querySelectorAll('.face .card'),stagger=b.third?32:0;
-      played.forEach((c,j)=>fly(faces[played.length-1-j],target,c,210+j*stagger,b.third?[0,2,1][j]:j));
-      if(!await wait(210+2*stagger,id))return;
+      // Match each flight to its revealed face. The lead card lands last.
+      const faces=bid.querySelectorAll('.face .card'),stagger=played.length>2?32:0;
+      const arcs=played.length===4?[4,0,1,3]:played.length===3?[0,2,1]:[0,1];
+      played.forEach((c,j)=>fly(faces[played.length-1-j],target,c,210+j*stagger,arcs[j]));
+      if(!await wait(210+(played.length-1)*stagger,id))return;
     }
     if(sum>=l&&!fast){
       tension(4);target.classList.add('overload','focused');

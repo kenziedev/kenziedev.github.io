@@ -2,7 +2,7 @@
 // Keep the two game modes distinct from the choice of who sits at a classic table.
 const Modes=(()=>{
   const label=mode=>mode==='rogue'?'로그라이크':'클래식';
-  const defaults=()=>({blind:true,wait:true,fake:true,gauge:true,reserve:true,refill:true,combo:true,chain:true,comboMax:2,freeRuns:true,adaptive:true,lightChain:true,keepCards:true,handTax:true,reroute:true,
+  const defaults=()=>({blind:true,wait:true,fake:true,gauge:true,reserve:true,refill:true,combo:true,chain:true,comboMax:2,freeRuns:true,fullChains:true,adaptive:true,lightChain:true,keepCards:true,handTax:true,reroute:true,
     strongChain:true,traps:true,trapCost:2,trapRewards:true});
   const offline=()=>!!window.RUSH_FILES||!/^https?:$/.test(location.protocol);
   function row(id,title,values,chosen){
@@ -91,7 +91,7 @@ const Modes=(()=>{
     const options=defaults();
     return '<details class="md-basics"><summary>기본 규칙 보기</summary>'+
       '<div>'+potExample(14)+turnHelp(options)+'</div>'+
-      ruleSection('카드 2장이나 3장을 같이 내려면?', basicComboHelp(options)+'<p>'+refillCopy()+'</p><p>페어·투페어·트리플은 합쳐서 라운드당 두 번까지 낼 수 있어요. 투페어와 트리플은 칩을 공개하기 전에 버튼을 눌러요.</p>'+pairGuide(options))+
+      ruleSection('카드 조합과 손패 보충', basicComboHelp(options)+'<p>'+refillCopy(options)+'</p><p>페어·투페어·트리플은 합쳐서 라운드당 두 번까지 낼 수 있어요. 투페어와 트리플은 칩을 공개하기 전에 버튼을 눌러요.</p>'+pairGuide(options))+
       ruleSection('덫과 브레이크는 언제 쓰나요?',brakeHelp()+trapHelp(options))+
       ruleSection('팟을 바꾸려면?', '<p>레인보우 칩을 쓰면 공개한 뒤에도 팟을 바꿀 수 있어요. 바꾸면 일반 카드와 같은 순서로 내요.</p><p>색 칩이라면 4턴에 <b>우회</b>를 쓸 수 있어요. 두 라운드를 통틀어 한 번이에요. 5를 내면 2를 더해 7이 돼요. 우회할 때는 한 장만 내고 브레이크를 쓸 수 없어요. 투페어나 트리플을 골랐다면 팟을 바꿀 수 없어요.</p>')+
       ruleSection('한도는 왜 바뀌나요?', '<p>빨강 14, 초록 18, 파랑 22로 시작해요. 팟이 터지면 다음 턴에 한도가 최대 4 오르고, 터지지 않고 카드가 남으면 최대 2 내려가요.</p>')+
@@ -100,7 +100,10 @@ const Modes=(()=>{
   function classic(){
     if(Online.active())return Online.open();
     let level=[0,1,2].includes(prefs.level)?prefs.level:0;
-    const invitation=offline()?'':'<button id="md-friend" class="md-friend">'+
+    // A repeatable opening deal for the portable trial. Normal games still shuffle.
+    const trial=window.RUSH_FILES?'<button id="md-combos" class="md-friend">'+
+      '<span><b>조합 체험</b><small>트리플과 투페어가 있는 손패로 시작</small></span>'+icon('cards')+'</button>':'';
+    const invitation=offline()?trial:'<button id="md-friend" class="md-friend">'+
       '<span class="md-friends" aria-hidden="true">'+heroFace('cat')+heroFace('frog')+'</span>'+
       '<span><b>친구 대전</b><small>'+Online.info()+'</small></span>'+icon('people')+'</button>';
     openModal('classic','클래식 · 4인전','<div class="md-config">'+
@@ -112,6 +115,7 @@ const Modes=(()=>{
     $('modaltitle').focus({preventScroll:true});
     pick('level',i=>{level=i});pick('pace',i=>changeSpeed([1,2,4][i]));
     $('md-home').onclick=()=>open();
+    if($('md-combos'))$('md-combos').onclick=()=>{sound(0);launchMatch({mode:'classic',n:4,level,seed:'POP463',options:defaults()})};
     if($('md-friend'))$('md-friend').onclick=()=>{sound(6);Online.open()};
     $('md-start').onclick=()=>{sound(0);launchMatch({mode:'classic',n:4,level,options:defaults()})};
   }

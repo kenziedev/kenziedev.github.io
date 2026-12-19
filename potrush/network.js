@@ -6,7 +6,7 @@ const networkTurn=frame=>(frame.round-1)*4+frame.turn;
 function netBusy(){
   return !!net&&(net.lobby||net.pending||net.data.submitted||!!net.revealing);
 }
-// Ordinary previews remain local and editable. A disclosed pair is already
+// Ordinary previews remain local and editable. A declared combo is already
 // committed, even while the room is waiting for the last player's chip.
 function canPreviewWhileWaiting(){
   return !!net?.data&&!net.revealing&&net.data.phase==='chip'&&
@@ -84,6 +84,11 @@ function renderNetStatus(){
   if(el.textContent!==text)el.textContent=text;
   el.classList.toggle('urgent',!!d.deadline&&!net.revealing&&!d.submitted&&left<=10);
 }
+// The primary pair sets initiative even if a brake changes its pot value.
+function netCombo(b){
+  if(!b.chain?.full)return comboLabel(b)+' · '+handName(b);
+  return comboLabel(b)+' '+Rush.size(b)+'장'+(b.chain.kind==='twoPair'?' · '+b.card.value+' 선택':'');
+}
 function renderNetState(){
   renderNetStatus();
   if(!net?.data||g.phase!=='bet'||net.revealing)return;
@@ -111,8 +116,9 @@ function renderNetState(){
     message(net.pending?'칩 전송 중':'상대 칩 대기',text);
   }else if(needLock()){
     const declaration=net.data.myDeclaration||selection;
-    message(net.pending?'선택 전송 중':'상대 칩 대기',comboLabel(declaration)+' · '+handName(declaration)+' 확정');
+    message(net.pending?'선택 전송 중':'상대 칩 대기',netCombo(declaration)+(declaration.chain?.full?'':' 확정'));
   }else if(net.pending)message('카드 전송 중','선택을 확인하고 있어요.');
+  else if(selection.chain?.full)message('카드 확정',netCombo(selection)+' · '+(net.data.needed-net.data.ready)+'명 대기');
   else message('카드 확정',(selection.card?'<b>'+handName(selection)+'</b> · ':'')+
     (g.options.reroute&&Rush.canReroute(g)&&selection.pot!==g.locked[0].pot&&selection.card?potNames[selection.pot]+' 우회 · ':'')+
     '상대 <b>'+(net.data.needed-net.data.ready)+'명</b>의 카드를 기다려요.');
@@ -196,12 +202,13 @@ function presentOnline(recapMine=''){
   beginBet(previewId,secondId,!d.resumed,thirdId);
   if(d.myDeclaration){
     // A reconnect can restore just the reserved trap. Ordinary cards may
-    // still be previewed until reveal, unlike a declared pair.
+    // still be previewed until reveal, unlike a declared combo.
     const {card,second,pot,chip,chain,attack}=d.myDeclaration;
     Object.assign(selection,{chip,pot,attack});
     if(chain){
       const inHand=c=>g.players[0].hand.find(a=>a.id===c.id);
-      Object.assign(selection,{card:inHand(card),second:inHand(second),chain});
+      Object.assign(selection,{card:inHand(card),second:inHand(second),
+        chain:{...chain,proof:chain.proof.map(inHand)}});
     }
     refresh();
   }

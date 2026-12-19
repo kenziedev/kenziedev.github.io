@@ -200,7 +200,7 @@ function renderIntel(){
     info=isFake()?'★를 누르면 원래 팟으로 돌아가요':'팟을 바꾸면 일반 카드와 함께 내요';
   }else if(g.options.powers)info=Rush.heroes[p.hero].name+' · '+Rush.heroes[p.hero].desc;
   else if(g.turn===4&&g.options.wait&&p.chips[0]!==3)info='늦게 내기를 누르면 일반 카드 뒤에 내요';
-  else if(g.options.refill&&g.turn===4)info=g.round===1?'남은 손패에 새 카드 한 장을 더해요':g.options.handTax?'손패가 가장 많으면 벌점이 늘 수 있어요':'마지막 턴 · 남은 패는 버려요';
+  else if(g.options.refill&&g.turn===4)info=g.round===1?(g.options.fullChains?'남은 손패는 2라운드로 이어져요':'남은 손패에 새 카드 한 장을 더해요'):g.options.handTax?'손패가 가장 많으면 벌점이 늘 수 있어요':'마지막 턴 · 남은 패는 버려요';
   else if(g.options.reserve&&g.turn===4)info=g.round===1?'남긴 한 장은 다음 라운드로':'남긴 한 장은 버려요';
   else if(!g.history.length&&!g.locked)info=g.options.trapRewards?'두 라운드 합쳐 벌점이 가장 적으면 승리':g.options.handTax?'가져간 카드와 손패 벌점의 합이 적으면 승리':'가져간 카드가 가장 적으면 승리';
   else {
@@ -265,7 +265,7 @@ function renderIntel(){
   if(g.phase==='bet'&&g.locked&&selection.chain){
     const s=selection;
     name=comboLabel(s);
-    info=potNames[s.pot]+' +'+comboAddition(s)+' · '+bonusDest(s.chain)+' +'+Rush.chainBonus(g,s.chain)+' 포함';
+    info=potNames[s.pot]+' +'+comboAddition(s)+' · '+bonusDest(s.chain)+(s.chain.kind==='triple'?' 각각':'')+' +'+Rush.chainBonus(g,s.chain)+' 포함';
   }
   bar.innerHTML='<b>'+name+'</b><span class="hint">'+info+'</span>'+icon('help');
 }
