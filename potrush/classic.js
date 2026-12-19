@@ -1,7 +1,11 @@
 'use strict';
-const comboLabel=b=>b?.chain?chainName(b.chain):b?.plan?chainName(b.plan):!b?.second?'':Rush.comboKind(b.card,b.second)==='straight'?'스트레이트':'페어';
-const comboCards=b=>b.second?[b.card,b.second]:[b.card];
-function handName(b){return comboCards(b).map(cardName).join(' + ')}
+const comboLabel=b=>b?.chain?chainName(b.chain):b?.plan?chainName(b.plan):!b?.second?'':Rush.comboKind(b.card,b.second)==='straight'?(b.third?'3장 연속':'2장 연속'):'페어';
+const comboCards=b=>b.third?[b.card,b.second,b.third]:b.second?[b.card,b.second]:[b.card];
+function handName(b){
+ const cards=comboCards(b);
+ if(b.second&&Rush.comboKind(b.card,b.second)==='straight')cards.reverse();
+ return cards.map(cardName).join(' + ');
+}
 const comboMax=()=>g.options.comboMax||1;
 const comboLeft=p=>p.comboUsed?0:comboMax()-(p.combos||0);
 // Before choosing a side pot, show the same main-pot cost as a completed claim.
@@ -12,10 +16,11 @@ function previewBid(b){
 function potHelp(){
  const adaptive=g.options.adaptive?'<p>라운드마다 '+g.options.bases.map((v,i)=>'<b>'+potNames[i]+' '+v+'</b>').join(' · ')+'로 시작해요.</p>'+
  '<p><b>터진 팟</b>은 다음 턴에 한도가 최대 4 올라요. 한 턴에 여러 번 터져도 한 번만 올라요.</p>'+
- '<p><b>터지지 않고 카드가 남은 팟</b>은 보통 2 내려가요. 예를 들어 한도가 18이고 합계가 16이면 17까지만 내려가요. 한도는 합계보다 항상 1 이상 커요. 빈 채로 있으면 그대로예요.</p>'+
+ '<p><b>터지지 않고 카드가 남은 팟</b>은 보통 2 내려가요. 예를 들어 한도가 18이고 합계가 16이면 17까지만 내려가요. 빈 팟의 한도는 그대로예요.</p>'+
  '<p>시작 한도보다 최대 4 높아지거나 6 낮아져요.</p>':'';
- const carry=g.options.keepCards?'<h3>팟에 남은 카드</h3><p>2라운드 첫 턴에는 팟에 남은 카드를 뒤집고 합계를 0으로 돌려요. 그 팟이 터지면 뒤집어 둔 카드도 함께 가져가요.</p>':'';
- return adaptive+carry;
+ const carry=g.options.keepCards?'<h3>팟에 남은 카드</h3><p>2라운드에는 뒤집어 둔 카드의 숫자를 더하지 않아요. 그 팟이 터지면 뒤집어 둔 카드도 함께 가져가요.</p>':'';
+ const effects=g.options.chain?'<p>한도를 정한 뒤 '+(g.options.traps?'덫과 ':'')+'콤보 효과를 팟 중앙 숫자에 더해요. 이미 한도에 닿았어도 첫 카드가 들어올 때 터져요.</p>':'';
+ return adaptive+effects+carry;
 }
 // Shared by the first-game menu and the in-game rulebook.
 function ruleSection(label,body){
@@ -45,23 +50,43 @@ function handHelp(){
  return g.options.handTax?'<h3>마지막 손패 벌점</h3>'+handPenaltyHelp():'';
 }
 function roundPotNote(){
- return g.options.keepCards?'팟에 남은 카드는 뒤집어 두고 합계만 0으로 돌려요. 나중에 터지면 뒤집은 카드도 벌점에 포함돼요.':g.options.carry?'팟의 카드와 합계가 그대로 이어져요.':'팟에 남은 카드를 모두 치워요.';
+ return g.options.keepCards?'팟에 남은 카드는 뒤집고 합계는 0으로 돌려요. '+(g.options.traps?'덫이 있으면 그만큼 더해요. ':'')+'팟이 터지면 뒤집은 카드도 벌점에 포함돼요.':g.options.carry?'팟의 카드와 합계가 그대로 이어져요.':'팟에 남은 카드를 모두 치워요.';
 }
 function refillCopy(){
- return '손에 카드 6장을 들고 시작해요. 한 장을 내든 두 장을 내든 다음 턴에 새 카드 1장을 받아요. 2라운드 첫 턴도 마찬가지예요.';
+ return '처음에 6장을 받아요. 몇 장을 내든 다음 턴에 새로 받는 카드는 1장이에요. 2라운드 첫 턴에도 1장을 받아요.';
 }
-function basicComboHelp(){
- return '<p>카드 한 장을 누르면 함께 낼 수 있는 카드가 빛나요. 그중 한 장을 더 누르세요. 선택한 카드를 다시 누르면 선택이 풀려요.</p>'+
-  '<p><b>페어</b>는 같은 숫자 두 장이에요. 하트 4와 클로버 4를 내면 팟에 8을 더해요.</p>'+
-  '<p><b>연속(스트레이트)</b>은 무늬가 같고 숫자가 이어지는 두 장이에요. 하트 3과 하트 4를 내면 팟에 7을 더하고 게이지 1칸을 얻어요. A는 1이라서 K와 이어지지 않아요. 조커는 혼자만 낼 수 있어요.</p>';
+function basicComboHelp(options){
+ const run=options.freeRuns?
+  '<p><b>연속은 횟수 제한이 없어요.</b> 같은 무늬로 숫자가 이어지는 2장이나 3장을 내요. ♥3과 ♥4를 내면 팟에 7을 더해요. 빛나는 ♥5까지 누르면 3 + 4 + 5 = 12가 돼요.</p>':
+  '<p><b>연속</b>은 무늬가 같고 숫자가 이어지는 두 장이에요. ♥3과 ♥4를 내면 팟에 7을 더해요.</p>';
+ return '<p>함께 낼 수 있는 카드는 테두리가 빛나요. 선택을 취소하려면 같은 카드를 다시 누르세요.</p>'+
+  run+'<p>연속을 한 번 낼 때마다 게이지가 1칸 차요. A는 1이라서 K와 이어지지 않아요. 조커는 혼자만 낼 수 있어요.</p>'+
+  '<p><b>페어</b>는 같은 숫자 두 장이에요. ♥4와 ♣4를 내면 팟에 8을 더해요.</p>';
 }
 function comboHelp(){
- return '<h3>두 장 내기 · 라운드당 '+comboMax()+'번</h3>'+basicComboHelp()+
- '<p>두 장 중 큰 숫자로 순서를 정해요. 예를 들어 3과 4를 같이 내면 4로 순서를 정하고 팟에는 7을 더해요. 팟이 터지면 내 카드 두 장도 벌점에 포함돼요.</p>'+linkRules();
+ return '<h3>'+(g.options.freeRuns?'연속과 페어':'두 장 내기 · 라운드당 '+comboMax()+'번')+'</h3>'+basicComboHelp(g.options)+
+ '<p>가장 큰 숫자로 순서를 정해요. 팟이 터지면 방금 낸 카드도 모두 벌점에 포함돼요.</p>'+linkRules();
 }
 function partners(c){
- if(!g.options.combo||g.players[0].comboUsed||routing())return [];
- return g.players[0].hand.filter(other=>c!==other&&Rush.comboKind(c,other));
+ if(!g.options.combo||routing())return [];
+ const p=g.players[0];
+ return p.hand.filter(other=>Rush.canCombo(g,p,c,other));
+}
+// Surface the rare three-card option before the first tap. Only the
+// active player's hand is inspected, including in a friend match.
+function runExample(s){
+ if(!g.options.freeRuns||s.second||s.plan||g.locked?.[0]?.chain||routing()||g.tutorial)return null;
+ const hand=g.players[0].hand;
+ for(const middle of hand){
+   if(!middle.suit)continue;
+   const neighbor=n=>hand.find(c=>c.suit===middle.suit&&c.value===middle.value+n);
+   const low=neighbor(-1),high=neighbor(1);
+   if(low&&high&&(!s.card||[low,middle,high].includes(s.card)))return [low,middle,high];
+ }
+ return null;
+}
+function extendsRun(s,c){
+ return g.options.freeRuns&&s.second&&!s.third&&!s.chain&&!s.plan&&!routing()&&Rush.straight3(s.card,s.second,c);
 }
 function selectFace(c){
  const s=selection;
@@ -71,27 +96,33 @@ function selectFace(c){
  const match=armedProof(c,s);
  if(match){selectPlan(match);return}
  if(s.plan)clearPlan();
- if(c===s.card){s.card=s.second||null;s.second=null}
- else if(c===s.second){s.second=null}
- else if(!s.second&&s.card&&partners(s.card).includes(c)){
+ if(c===s.card||c===s.second||c===s.third){
+   // Removing the middle rank leaves a gap. Keep just the lead card.
+   const remain=comboCards(s).filter(x=>x!==c);
+   s.card=remain[0]||null;
+   s.second=remain[1]&&Rush.comboKind(s.card,remain[1])?remain[1]:null;
+   s.third=null;
+ }else if(extendsRun(s,c)){
+   Object.assign(s,Rush.normalizeBid({...s,third:c}));Pulse.play('save');
+ }else if(!s.second&&s.card&&partners(s.card).includes(c)){
    Object.assign(s,Rush.normalizeBid({...s,second:c}));Pulse.play('save');
- }else{s.card=c;s.second=null}
+ }else{s.card=c;s.second=s.third=null}
 }
 function paintCombo(b,c,s,p){
- const chosen=c===s.card||c===s.second;
+ const chosen=c===s.card||c===s.second||c===s.third;
  pressed(b,chosen);
  if(!g.options.combo)return;
- let links=partners(c);
- if(s.card&&!chosen)links=!s.second&&links.includes(s.card)?[s.card]:[];
- if(chosen&&s.second)links=[];
+ const extend=!chosen&&extendsRun(s,c);
+ let links=s.second?[]:partners(c);
+ if(s.card&&!chosen)links=links.includes(s.card)?[s.card]:[];
  const pair=links.some(x=>Rush.comboKind(c,x)==='pair');
  const run=links.some(x=>Rush.comboKind(c,x)==='straight');
- const text=pair&&run?'페어·연속':pair?'페어':run?'연속':'';
+ const text=extend?'3장 연속':pair&&run?'페어·연속':pair?'페어':run?'연속':'';
  const badge=b.querySelector('.linkTag');
  badge.textContent=text;badge.hidden=!text;badge.className='linkTag '+(pair&&run?'both':pair?'pair':'run');
  b.classList.toggle('partner',!!s.card&&!chosen&&!!text);
  b.classList.toggle('double',!!s.second&&chosen);
- const title=verbose(c)+(p.drawnId===c.id?' · 새 카드':'')+(links.length?' · '+links.map(cardName).join(', ')+'와 콤보 가능':'');
+ const title=verbose(c)+(p.drawnId===c.id?' · 새 카드':'')+(extend?' · 3장 연속으로 함께 내기':links.length?' · '+links.map(cardName).join(', ')+'와 콤보 가능':'');
  b.title=title;b.setAttribute('aria-label',title);linkHand(b,c,s);
 }
 function comboReview(h){
@@ -101,7 +132,7 @@ function comboReview(h){
  return openChains(used.filter(e=>e.chain))+chainReview(h)+'<div class="comboReview">'+used.map(e=>{
   const index=h.events.indexOf(e);
   const other=h.events.slice(index+1).find(x=>x.pot===e.pot&&x.penalty);
-  const result=e.penalty?'벌점 +'+e.penalty+'장':other?names[other.seat]+' +'+other.penalty+'장':'팟에 두 장 추가';
+  const result=e.penalty?'벌점 +'+e.penalty+'장':other?names[other.seat]+' +'+other.penalty+'장':'팟에 '+Rush.size(e)+'장 추가';
   return '<div><b>'+names[e.seat]+' · '+comboLabel(e)+'</b> '+handName(e)+' <span>'+result+'</span></div>';
  }).join('')+'</div>';
 }
@@ -109,7 +140,7 @@ function roundRecap(end){
  if(!g.options.refill)return '';
  const me=g.players[0],events=g.history.flatMap(h=>h.events),doubles=events.filter(e=>e.second);
  const plays=doubles.filter(e=>!e.seat),linked=doubles.filter(e=>e.chain).length;
- return '<div class="drawSummary">'+(!end?'<b>남은 '+me.hand.length+'장 + 새 카드 1장'+(g.options.combo?' · 콤보 '+comboMax()+'회':'')+'</b>':
+ return '<div class="drawSummary">'+(!end?'<b>남은 '+me.hand.length+'장 + 새 카드 1장'+(g.options.combo?(g.options.freeRuns?' · 페어 계열 ':' · 콤보 ')+comboMax()+'회':'')+'</b>':
  '')+
  (g.options.combo?'<span>내 콤보 '+plays.length+'회 · 전체 '+doubles.length+'회'+(linked?' · 투페어·트리플 '+linked+'회':'')+'</span>':'')+'</div>';
 }

@@ -118,7 +118,7 @@ function showOrder(){
   for(const b of bids)if(b.chain){
     const bid=$('bid'+b.seat);
     bid.classList.add('claimed');
-    revealFace(bid,b.card,b.second);
+    revealFace(bid,b);
     bid.querySelector('.dest').textContent=comboLabel(b);
   }
   $('hold').onclick=pauseReveal;$('hold').hidden=g.mode==='online';renderIntel();
@@ -188,7 +188,7 @@ function fly(src,end,c,duration,order=0,reverse=false){
   // Aim at the player's final lane, even if the standings are still moving.
   const shift=reverse?getComputedStyle(end).translate.split(' '):[];
   const tx=b.left+b.width/2-(parseFloat(shift[0])||0),ty=b.top+b.height/2-(parseFloat(shift[1])||0);
-  const arc=(order%2?1:-1)*(20+Math.min(order,12)*4);
+  const arc=!reverse&&order===2?0:(order%2?1:-1)*(20+Math.min(order,12)*4);
   const x=a.left+a.width/2+(reverse?arc*.6:0),y=a.top+a.height*(reverse?.77:.5);
   revealMotion(sprite,[
     {transform:pos(x,y,reverse?arc*.7:0,reverse?.65:1),opacity:reverse?0:1},
@@ -196,12 +196,14 @@ function fly(src,end,c,duration,order=0,reverse=false){
     {transform:pos(tx,ty,reverse?-21:order?-9:9,reverse?.3:.9),opacity:reverse?.2:1}
   ],{duration:duration/speed,delay:reverse?Math.min(300,order*36)/speed:0,easing:'ease-out',fill:'both'},true);
 }
-function revealFace(el,c,second){
-  const face=el.querySelector('.face');
-  face.classList.add('shown');face.classList.toggle('duo',!!second);
-  face.innerHTML=card(c)+(second?card(second):'');
+function revealFace(el,b){
+  const face=el.querySelector('.face'),cards=comboCards(b);
+  face.classList.add('shown');
+  face.classList.toggle('duo',cards.length>1);
+  face.classList.toggle('run3',cards.length===3);
+  face.innerHTML=cards.map(c=>card(c)).join('');
   face.setAttribute('role','img');
-  face.setAttribute('aria-label',cardName(c)+(second?' + '+cardName(second):''));
+  face.setAttribute('aria-label',handName(b));
   if(!fast&&!reduced)revealMotion(face,[{transform:'scaleX(0)'},{transform:'scaleX(1.08)'},{transform:'scaleX(1)'}],{duration:180/speed});
 }
 function comboBeat(b){
@@ -214,8 +216,8 @@ function comboBeat(b){
        cardName(b.second)+' + '+cardName(b.card)+' = '+Rush.playValue(b,g)));
   }else{
     Pulse.play(pair?'rise':'rainbow');
-    banner(pair?'pair':'prize straight',pair?'PAIR!':'STRAIGHT!',
-      names[b.seat]+' · '+cardName(b.second)+' + '+cardName(b.card)+' = '+(b.card.value+b.second.value));
+    banner(pair?'pair':'prize straight',pair?'PAIR!':b.third?'3-CARD STRAIGHT!':'STRAIGHT!',
+      names[b.seat]+' · '+comboCards(b).reverse().map(cardName).join(' + ')+' = '+Rush.playValue(b,g));
   }
   if(reduced)return;
   for(const name of ['hit_spark_ember','sparkle_ember']){
@@ -232,10 +234,7 @@ function chargeHit(b,bonus){
   Pulse.play('swap');
   const tag=document.createElement('span');
   tag.className='linkHit';const incoming=(g.traps||[]).filter(a=>a.pot===b.pot);
-  const claim=g.queue.find(other=>other.chain?.pots.includes(b.pot));
-  const source=incoming.length&&incoming[0].value===bonus?'덫':
-    claim&&Rush.chainBonus(g,claim.chain)===bonus?chainName(claim.chain):'첫 카드';
-  tag.textContent=source+' +'+bonus;
+  tag.textContent=bonusInfo(b.pot,bonus).label+' 적용';
   target.append(tag);tag.style.animationDuration=730/speed+'ms';
   if(reduced)return;
   for(const link of [...g.queue.filter(other=>other.chain?.pots.includes(b.pot)),...incoming]){
@@ -343,7 +342,7 @@ function impact(e,stack,prior,wasLead){
   stack.forEach((c,i)=>fly(target,$('lane'+e.seat),c,285+tier*48,i,true));
   const delta=prior===r?r+'위 유지':prior+'위 → '+r+'위';
   const carried=stack.filter(c=>!c).length;
-  const note=carried?'1라운드 카드 '+carried+'장 포함':formula(e.before,e.card,e);
+  const note=carried?'1라운드 카드 '+carried+'장 포함':tableFormula(e.before,e.card,e);
   message(names[e.seat]+' 벌점 +'+e.penalty+'장',potNames[e.pot]+' 팟 · '+note+'　<strong>'+delta+'</strong>');
   if(!e.seat)Mood.show(1,'laugh',speed);
   else Mood.show(e.seat,wasLead&&r>1?'lost':'hit',speed);
@@ -364,9 +363,10 @@ async function playTurn(id){
   while(g.phase==='reveal'){
     const i=g.position,b=g.queue[i],bid=$('bid'+b.seat),target=$('pot'+b.pot);
     const pot=g.pots[b.pot],calc=Rush.preview(g,b),{sum,limit:l}=calc,dark=isDark(b.pot);
-    const stack=pot.cards.map((c,i)=>i<pot.carriedCount?null:c).concat(b.second?[b.second,b.card]:[b.card]),was=Rush.rank(g,b.seat),beforeMe=Rush.rank(g,0);
-    const risk=(pot.sum+(calc.bonus||0))/l;
-    const danger=!dark&&(risk>=.75||pot.cards.length>=6&&risk>=.5||finalTurn()&&i===g.n-1&&l-pot.sum<=(g.options.combo?26:13));
+    const played=comboCards(b).reverse();
+    const stack=pot.cards.map((c,i)=>i<pot.carriedCount?null:c).concat(played),was=Rush.rank(g,b.seat),beforeMe=Rush.rank(g,0);
+    const start=pot.sum+(calc.bonus||0),risk=start/l;
+    const danger=!dark&&(risk>=.75||pot.cards.length>=6&&risk>=.5||finalTurn()&&i===g.n-1&&l-start<=(g.options.freeRuns?36:g.options.combo?26:13));
     bid.classList.add('now');players(b.seat);
     if(!fast&&danger){
       spotlight(b,pot);
@@ -378,12 +378,12 @@ async function playTurn(id){
       message('공개 '+(i+1)+' / '+g.n,names[b.seat]+' · '+potNames[b.pot]+' 팟');
       if(!await wait(80,id))return;
     }
-    if(!b.chain)revealFace(bid,b.card,b.second);
+    if(!b.chain)revealFace(bid,b);
     $('spot').hidden=true;
-    bid.querySelector('.dest').textContent=potNames[b.pot]+' · '+(isMagic(b.card)?'½':calc.add);
+    bid.querySelector('.dest').textContent=potNames[b.pot]+' · '+(isMagic(b.card)?'½':cardAddition(calc));
     if(!fast){
       const use=b.reroute?'우회 +'+b.rerouteCost+' · ':b.power?'브레이크 · ':'';
-      message(names[b.seat]+' · '+(b.second?comboLabel(b):cardName(b.card)),use+potNames[b.pot]+' 팟　'+(dark?'합계 미상':formula(pot.sum,b.card,{...b,...calc})));
+      message(names[b.seat]+' · '+(b.second?comboLabel(b):cardName(b.card)),use+potNames[b.pot]+' 팟　'+(dark?'합계 미상':tableFormula(pot.sum,b.card,{...b,...calc})));
       if(b.second){
         comboBeat(b);
         if(!await wait(670,id))return;
@@ -391,7 +391,7 @@ async function playTurn(id){
       }
       if(calc.bonus&&!fast){
         chargeHit(b,calc.bonus);
-        message('첫 카드 +'+calc.bonus,names[b.seat]+' · '+potNames[b.pot]+' 팟　'+formula(pot.sum,b.card,{...b,...calc}));
+        message('첫 카드 +'+calc.bonus+' 포함',names[b.seat]+' · '+potNames[b.pot]+' 팟　'+tableFormula(pot.sum,b.card,{...b,...calc}));
         if(!await wait(585,id))return;
         target.querySelector('.linkHit')?.remove();
       }
@@ -403,17 +403,17 @@ async function playTurn(id){
       }
       Pulse.play(isMagic(b.card)?'joker':'flip');
       if(!await wait(danger?320:165,id))return;
-      const faces=bid.querySelectorAll('.face .card');
-      if(b.second)fly(faces[1],target,b.second,210);
-      fly(faces[0],target,b.card,210,b.second?1:0);
-      if(!await wait(210,id))return;
+      // Fan left, centre and right. The highest card lands last, on top.
+      const faces=bid.querySelectorAll('.face .card'),stagger=b.third?32:0;
+      played.forEach((c,j)=>fly(faces[played.length-1-j],target,c,210+j*stagger,b.third?[0,2,1][j]:j));
+      if(!await wait(210+2*stagger,id))return;
     }
     if(sum>=l&&!fast){
       tension(4);target.classList.add('overload','focused');
       target.querySelector('.value span').textContent=sum;
       target.querySelector('.stack').textContent=stack.length+'장';
       target.querySelector('.potcard').innerHTML=card(stack.at(-1));
-      message('팟 폭발',names[b.seat]+' · '+formula(pot.sum,b.card,{...b,...calc})+'　<strong>벌점 +'+stack.length+'장</strong>');
+      message('팟 폭발',names[b.seat]+' · '+tableFormula(pot.sum,b.card,{...b,...calc})+'　<strong>벌점 +'+stack.length+'장</strong>');
       const tier=blastTier(stack.length);
       if(tier>=3)Pulse.play('windup');
       if(!await wait([0,245,350,510,630][tier],id))return;
@@ -461,11 +461,11 @@ async function playTurn(id){
     }else if(!fast){
       if(e.comboCharge){
         const ready=!e.seat&&g.players[0].gauge===Rush.capacity(g,0)&&!finalTurn();
-        message('스트레이트',names[e.seat]+' · 게이지 +'+e.comboCharge+'칸'+(ready?' · 가득 참':''));
+        message(comboLabel(e),names[e.seat]+' · 게이지 +'+e.comboCharge+'칸'+(ready?' · 가득 참':''));
         Pulse.play('save');
       }else if(danger&&Rush.priority(g,b)==='rainbow'){
-        message('레인보우',names[b.seat]+' 먼저 내기 · '+formula(e.before,e.card,e));
-      }else if(isMagic(b.card)&&!dark)message('특수 조커',potNames[e.pot]+' 팟 · '+formula(e.before,e.card,e));
+        message('레인보우',names[b.seat]+' 먼저 내기 · '+tableFormula(e.before,e.card,e));
+      }else if(isMagic(b.card)&&!dark)message('특수 조커',potNames[e.pot]+' 팟 · '+tableFormula(e.before,e.card,e));
       else sound(1);
       if(danger&&e.seat)Mood.show(e.seat,'safe',speed);
       if(!await wait(e.comboCharge?740:danger||isMagic(b.card)?490:235,id))return;
@@ -533,7 +533,7 @@ async function playTurn(id){
     else if(insight)message(mine.comboCharge?'게이지 +'+mine.comboCharge+'칸':insight.kind==='incoming'?potNames[mine.pot]+' 팟':'내 선택',insight.text+' · '+delta);
     else if(g.traps?.some(a=>a.seat===0)){
       const a=g.traps.find(a=>a.seat===0);
-      message('내 덫',potNames[a.pot]+' 첫 카드 +'+a.value+' · 내 카드도 걸려요.');
+      message('내 덫',potNames[a.pot]+' 팟에 +'+a.value+' 포함 · 내 카드도 걸려요.');
     }
     else if(mine.chain)message(comboNote,linkReceipt(turn,mine)+' · 내 벌점 +'+mine.penalty+'장');
     else if(comboNote)message(comboNote,recapMine);
@@ -580,7 +580,7 @@ async function duelStage(id){
     if(fast)break;
     const bid=$('duel'+b.seat);bid.classList.add('now');
     if(!await wait(350,id))return false;
-    revealFace(bid,b.card);Pulse.play('flip');bid.querySelector('.dest').textContent=cardName(b.card);
+    revealFace(bid,b);Pulse.play('flip');bid.querySelector('.dest').textContent=cardName(b.card);
     if(!await wait(680,id))return false;
     bid.classList.remove('now');
   }

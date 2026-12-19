@@ -25,7 +25,8 @@ function pairGuide(options,plans=null){
    const value=Rush.playValue({...bid,chain},model);
    if(target==null)return '팟 +'+value;
    const {sum,limit}=pairEstimate(bid,chain);
-   return g.pots[target].sum+' + '+(sum-g.pots[target].sum)+' = '+sum+(sum>=limit?' · 폭발':'');
+   const start=shownSum(target);
+   return start+' + '+(sum-start)+' = '+sum+(sum>=limit?' · 폭발':'');
  };
  const heading=target==null?'':('<div class="pairEstimate">'+potNames[target]+' 팟 한도 '+Rush.limit(g,target)+' · 내가 먼저 낼 때</div>');
  return '<section class="pairGuide"><div class="pairTitle">'+miniCards([bid.card,bid.second])+'<strong>'+(plans?'':'예시 · ')+rank+' 두 장을 낼 때</strong></div>'+heading+
@@ -58,7 +59,7 @@ function showPairGuide(plans){
 function trapHelp(options){
  const cost=options.trapCost;
  return '<p><b>덫은 이번 턴에 놓고 다음 턴에 발동해요.</b> 칩 공개 전에 팟을 고르면 칩을 공개할 때 게이지 '+cost+'칸을 써요.</p>'+
-  '<p>다음 턴 시작 때 카드가 <b>3장</b> 쌓여 있으면 그 팟에 처음 내는 카드에 <b>4</b>를 더해요. 예를 들어 6을 내면 10이 돼요.</p>'+
+  '<p>다음 턴 시작 때 팟에 카드가 <b>5장</b> 있으면 덫은 <b>+6</b>이에요. 이 숫자는 팟 중앙에 이미 포함돼요. 중앙이 6/14일 때 처음으로 5를 내면 <b>6 + 5 = 11</b>이 돼요.</p>'+
   '<p>빈 팟은 +1이고 쌓인 카드 한 장마다 1씩 늘어요. 덫 하나당 최대 +9예요. 같은 팟의 덫은 모두 더해요. 내 카드도 걸릴 수 있어요.</p>'+
   (options.trapRewards?'<p>덫 때문에 상대가 벌점을 더 받으면 <b>내 벌점이 1장 줄어요.</b> 아무도 그 팟에 내지 않으면 게이지 1칸을 돌려받아요. 턴이 끝날 때 덫 하나당 한 번씩만 받아요.</p>':'')+
   '<p>1라운드 4턴에 놓은 덫은 2라운드 첫 턴에 발동해요. 뒤집어 둔 카드도 세요. 경기 마지막 턴에는 덫을 놓을 수 없어요.</p>';
@@ -67,8 +68,8 @@ function linkRules(){
  if(!g.options.chain)return '';
  return '<h3>칩 공개 전에 고르는 투페어와 트리플</h3>'+
  '<p><b>낼 카드 두 장</b>이 그려진 버튼을 누르세요. 투페어는 다른 팟 한 곳을 더 고르세요. 칩을 공개하면 낼 카드와 팟이 확정돼요.</p>'+pairGuide(g.options)+
- '<p>페어, 연속, 투페어, 트리플은 한 라운드에 모두 합쳐 '+comboMax()+'번까지 쓸 수 있어요.</p>'+
- '<p><b>다른 팟에 붙는 숫자</b>는 그 팟에 이번 턴 처음 낸 카드에만 더해요. 두 장을 함께 내도 한 번만 더해요. 여러 사람의 효과가 겹치면 모두 더해요. 내 카드도 영향을 받아요. 조커나 브레이크로 이 숫자를 줄일 수는 없어요.</p>'+
+ '<p>'+(g.options.freeRuns?'페어·투페어·트리플은':'페어, 연속, 투페어, 트리플은')+' 한 라운드에 모두 합쳐 '+comboMax()+'번까지 쓸 수 있어요.</p>'+
+ '<p>다른 팟에 보낸 숫자는 <b>팟 중앙에 이미 포함돼요.</b> 여러 효과가 겹치면 모두 더해요. 누가 먼저 내든 첫 카드에만 적용돼요. 두 장을 같이 내도 한 번만 적용되고 조커나 브레이크로 줄일 수 없어요.</p>'+
  '<p>아무도 그 팟에 내지 않으면 다음 턴까지 효과가 남아요. 라운드가 끝나면 사라져요.</p>';
 }
 function planCards(){
@@ -95,6 +96,7 @@ function selectPlan(plan){
  if(g.locked||playing||netBusy()||g.phase!=='bet')return;
  const s=selection;
  if(s.plan){clearPlan();sound(2);refresh();return}
+ s.third=null;
  const same=s.card&&s.second&&s.card.value===plan.bid.card.value&&s.card.value===s.second.value;
  if(!same){
    s.card=plan.bid.card;s.second=plan.bid.second;
@@ -130,7 +132,7 @@ function renderChainBar(){
  }else{
    const ranks=plans.filter(p=>s.card?.value===p.bid.card.value&&(!s.second||s.second.value===s.card.value));
    const show=plans.length>3&&ranks.length?ranks:plans;
-   const label=comboMax()>1?'콤보 '+comboLeft(g.players[0])+'회':'두 장 내기';
+   const label=comboMax()>1?(g.options.freeRuns?'페어 계열 ':'콤보 ')+comboLeft(g.players[0])+'회':'두 장 내기';
    content=(show.length<=2?'<b>'+label+'</b>':'')+show.map(p=>{
      const detail='내는 카드 '+handName(p.bid)+' · 보여 주고 손에 남기는 카드 '+proofText(p)+' · 팟 +'+Rush.playValue({...p.bid,chain:p},g);
      return '<button class="declare '+p.kind+'" data-plan="'+plans.indexOf(p)+'" title="'+detail+'" aria-label="'+chainName(p)+' · '+detail+'">'+
@@ -168,14 +170,15 @@ function linkMessage(s,text){
  if(!g.options.chain)return text;
  if(needLock()&&s.plan){
    if(s.pot==null)return '<b>'+s.card.rank+' 두 장</b>을 내고 '+s.plan.proof[0].rank+(s.plan.kind==='triple'?' 한 장':' 두 장')+'은 보여만 줘요.';
-   const add=pairEstimate(s,s.plan)?.add??Rush.playValue({...s,chain:s.plan},g);
+   const estimate=pairEstimate(s,s.plan);
+   const add=estimate?cardAddition(estimate):Rush.playValue({...s,chain:s.plan},g);
    const now='<b>'+potNames[s.pot]+' 팟 +'+add+'</b>';
    if(!s.chain)return now+' · 다른 팟을 하나 고르세요.';
-   return now+' · '+bonusDest(s.chain)+' 첫 카드'+(s.chain.kind==='triple'?' 각각':'')+' +'+Rush.chainBonus(g,s.plan);
+   return now+' · '+bonusDest(s.chain)+(s.chain.kind==='triple'?' 각각':'')+' +'+Rush.chainBonus(g,s.plan)+' 포함';
  }
  if(s.card&&g.charges?.[s.pot]>0&&g.locked){
    // Keep the mobile HUD to two lines when the last-chip hint is also present.
-   const note='먼저 내면 +'+g.charges[s.pot];
+   const note='팟에 +'+g.charges[s.pot]+' 포함 · 첫 카드에만 적용';
    if(g.options.adaptive&&g.turn===3&&text.includes('class="nextHand"')){
      const last=g.players[0].chips.find(i=>i!==s.chip);
      return text.slice(0,text.indexOf('<span class="nextHand">'))+'<span class="nextHand">첫 카드 +'+g.charges[s.pot]+' 포함 · 다음 '+(last===3?'레인보우':potNames[last])+'</span>';
@@ -200,29 +203,52 @@ function linkMessage(s,text){
  }
  return text;
 }
-function sideBadges(el,index){
- const open=g.phase==='bet'&&!g.locked;
- const incoming=g.carried?.[index]??0;
- const armed=open&&selection.attack?.pot===index;
- const traps=(g.traps||[]).filter(a=>a.pot===index);
- const n=(g.charges?.[index]??0)+(open&&selection.chain?.pots.includes(index)?Rush.chainBonus(g,selection.chain):0);
+// A charge belongs to the first card, not to the stored pile. During chip
+// selection a local declaration can be cancelled. At lock Rush includes it
+// in charges, which also handles reveal, replay and reconnect.
+function draftChain(i){
+ return g.phase==='bet'&&!g.locked&&selection.chain?.pots.includes(i)?selection.chain:null;
+}
+function potBonus(i){
+ const draft=draftChain(i);
+ return (g.charges?.[i]??0)+(draft?Rush.chainBonus(g,draft):0);
+}
+function shownSum(i){return g.pots[i].sum+potBonus(i)}
+function cardAddition(calc){return calc.add-(calc.bonus||0)}
+function bonusInfo(i,bonus){
+ if(!bonus)return {label:'',trap:0};
+ const traps=(g.traps||[]).filter(t=>t.pot===i);
+ const trap=traps.reduce((sum,t)=>sum+t.value,0);
+ if(trap===bonus)return {label:traps.length>1?'덫 '+traps.length+'개':'덫',trap};
+ if(trap)return {label:'덫·콤보',trap};
+ if(g.carried?.[i]===bonus)return {label:'지난 턴',trap};
+ const chain=draftChain(i)||(g.locked||g.queue||[]).find(b=>b.chain?.pots.includes(i))?.chain;
+ return {label:chain&&Rush.chainBonus(g,chain)===bonus?chainName(chain):'콤보',trap};
+}
+function sideBadges(el,index,bonus){
+ const armed=g.phase==='bet'&&!g.locked&&selection.attack?.pot===index;
  const next=Number(armed)+(g.attacks||[]).filter(a=>a.pot===index).length;
  const pending=next>0&&g.phase==='bet';
  const tag=el.querySelector('.chainBadge');
- tag.hidden=!(n||pending);
- tag.classList.toggle('dangerTrap',!!n&&!!traps.length);
- tag.classList.toggle('twoTurns',!!n&&pending);
- tag.classList.toggle('nextTrap',pending&&!n);
- tag.classList.toggle('carried',!!incoming&&!traps.length);
- el.classList.toggle('sideHeat',!!n);
- if(n||pending){
-   const onlyTraps=traps.length&&n===traps.reduce((s,t)=>s+t.value,0);
-   const label=onlyTraps?(traps.length>1?'덫 '+traps.length+'개':'덫'):incoming&&!traps.length?'지난 턴':'첫 카드';
-   const hint=pending?'다음 턴 덫'+(next>1?'×'+next:''):'';
-   tag.textContent=(n?label+' +'+n+(pending?'\n':''):'')+hint;
-   tag.title=(n?'이번 턴 첫 카드 +'+n+' ':'')+(pending?'다음 턴이 시작될 때 쌓인 카드 수로 덫의 위력이 정해져요.':'');
-   el.setAttribute('aria-label',el.getAttribute('aria-label')+' · '+tag.textContent);
- }
+ const {label:source,trap}=bonusInfo(index,bonus);
+ tag.hidden=!(bonus||pending);
+ tag.classList.toggle('dangerTrap',!!trap);
+ tag.classList.toggle('twoTurns',!!bonus&&pending);
+ tag.classList.toggle('nextTrap',pending&&!bonus);
+ tag.classList.toggle('carried',!!bonus&&!!g.carried?.[index]&&!trap);
+ el.classList.toggle('sideHeat',!!bonus);
+ const label=bonus?source+' +'+bonus+' 포함':'';
+ const hint=pending?'다음 턴 덫'+(next>1?'×'+next:''):'';
+ tag.textContent=[label,hint].filter(Boolean).join('\n');
+ if(tag.hidden){tag.title='';return}
+ const parts=trap&&bonus>trap?' (덫 '+trap+' + 콤보 '+(bonus-trap)+')':'';
+ const now=bonus?label+parts+(draftChain(index)?' (칩 공개 전 예상)':''):'';
+ const explanation=[now,hint].filter(Boolean).join(' · ');
+ const first=bonus?'이번 턴 첫 카드에만 적용돼요.':'';
+ const later=pending?'새 덫은 다음 턴에 발동해요.':'';
+ tag.title=[first,later].filter(Boolean).join(' ');
+ el.title+='\n'+explanation+' · '+tag.title;
+ el.setAttribute('aria-label',el.getAttribute('aria-label')+' · '+explanation);
 }
 function openChains(links){
  if(!links?.length)return '';
@@ -236,7 +262,7 @@ function chainReview(h){
    const who=names[a.seat]+' · '+(next?'다음 턴 덫':gaugeAttackName(a.kind));
    if(next){
      let count=h.counts[a.pot];
-     for(const e of h.events)if(e.pot===a.pot)count=e.penalty?0:count+(e.second?2:1);
+     for(const e of h.events)if(e.pot===a.pot)count=e.penalty?0:count+Rush.size(e);
      const size=h.events.length===g.n?' · '+count+'장 → +'+Rush.trapBonus(count):' · 대기';
      return '<div class="'+tags[a.pot]+'"><b>'+who+' → '+potNames[a.pot]+'</b>'+size+'</div>';
    }

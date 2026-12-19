@@ -15,10 +15,10 @@ const Forecast=(()=>{
       bid.chip=s.manualWild||!chips.includes(i)?3:i;
     }else if(Rush.canReroute(g)){
       if(i!==lock.pot){
-        bid.second=null;bid.power=bid.wait=false;
+        bid.second=bid.third=null;bid.power=bid.wait=false;
       }else if(s.stored){
         // Choosing the original target restores the saved combo and brake.
-        if(s.stored.card===s.card)bid.second=s.stored.second;
+        if(s.stored.card===s.card){bid.second=s.stored.second;bid.third=s.stored.third}
         bid.power=s.stored.brakeArmed&&s.card.value>0;
       }
     }else if(!Rush.canFake(g)&&i!==s.pot)return null;
@@ -53,12 +53,12 @@ const Forecast=(()=>{
       const remaining=limit-sum;
       const danger=remaining<=0;
       const state=danger?'burst':remaining<=3?'close':'room';
-      const amount=pot.cards.length+(action.second?2:1);
+      const amount=pot.cards.length+Rush.size(action);
       const note=danger?'벌점 '+amount+'장':'한도까지 '+remaining;
       const description='예상 합계 '+sum+', 한도 '+limit+' · '+(danger?'폭발 · ':'')+note;
       const aria=b.getAttribute('aria-label');
       if(!aria.endsWith(description))b.setAttribute('aria-label',aria+' · '+description);
-      const title=description+' ('+formula(pot.sum,action.card,{...action,...calc})+') · 상대가 먼저 내면 합계가 달라질 수 있어요.';
+      const title=description+' ('+tableFormula(pot.sum,action.card,{...action,...calc})+') · 상대가 먼저 내면 합계가 달라질 수 있어요.';
       if(!b.title.endsWith(title))b.title+='\n'+title;
       b.dataset.forecast=state;
       badge.classList.remove('capShift');
@@ -67,7 +67,8 @@ const Forecast=(()=>{
       badge.hidden=false;
       badge.setAttribute('aria-hidden','true');
       const ratio=value=>Math.max(0,Math.min(1,value/limit))*100+'%';
-      const base=ratio(Math.min(pot.sum,sum)),delta=ratio(Math.min(sum,limit)-pot.sum);
+      const start=pot.sum+(calc.bonus||0);
+      const base=ratio(Math.min(start,sum)),delta=ratio(Math.min(sum,limit)-start);
       const label=calc.reroute?'우회 +'+calc.rerouteCost:action.power?'브레이크':'예상';
       badge.innerHTML='<span class="fcScale"><i style="width:'+base+'"></i><i style="width:'+delta+'"></i></span>'+
         '<span class="fcSum"><small>'+label+'</small><b>'+sum+'<i>/</i>'+limit+'</b></span>'+

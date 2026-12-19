@@ -123,7 +123,7 @@ const Online=(()=>{
     const ctrl=new AbortController();
     ctrl.passive=passive;flight=ctrl;
     if(!passive)busy(true);
-    const params={action,protocol:18,...extra};
+    const params={action,protocol:19,...extra};
     if(!auth)Object.assign(params,{code:seat.code,token:seat.token,match:room?.match??seat.match,after:room?after:seat.after||0});
     const timeout=setTimeout(()=>ctrl.abort(),leaving?4500:10500);
     let data,error;
@@ -174,6 +174,7 @@ const Online=(()=>{
       args.card=selection.card?.id;
       if(selection.second)args.second=selection.second.id;
     }
+    if(action==='bid'&&selection.third)args.third=selection.third.id;
     // An ordinary chip always stays independent of the local preview.
     // Only the declared pair and proof are intentionally revealed at lock.
     if(action==='lock'&&selection.chain){
@@ -182,7 +183,7 @@ const Online=(()=>{
     }
     // A trap is a separate chip-phase choice. The server determines its
     // strength from the next pot state and debits the gauge at reveal.
-    if(action==='lock'&&selection.attack&&room.protocol===18){
+    if(action==='lock'&&selection.attack&&room.protocol>=18){
       args.attack={kind:'trap',pot:selection.attack.pot};
     }
     if(action==='bid')Object.assign(args,{wait:!!selection.wait,power:!!selection.power});
@@ -302,7 +303,8 @@ const Online=(()=>{
       (lobby?'<p class="on-sub">'+(local?'친구에게 서버의 LAN 주소와 방 코드를 알려 주세요.':'링크로 접속하면 코드가 입력돼요.')+'</p>':'')+
       '<div class="on-caption"><b>'+room.n+'인전</b><span>'+subtitle+'</span></div>'+
       '<div class="on-seats">'+seats+'</div>'+
-      '<div class="on-rules">'+chip(3)+(room.protocol===18?' 덫 2칸 · 브레이크 4칸 · 우회 1회':
+      '<div class="on-rules">'+chip(3)+(room.protocol===19?' 같은 무늬로 2~3장 연속 · 횟수 제한 없음':
+        room.protocol===18?' 덫 2칸 · 브레이크 4칸 · 우회 1회':
         room.protocol===14?' 라운드당 콤보 2회 · 한 판에 우회 1회':
         room.protocol===13?' 6장 시작 · 매 턴 1장 보충 · 두 장 내기':' 칩 공개 · 팟 바꾸기 · 늦게 내기'+(lobby||room.reserve?' · 한 장 남기기':''))+'</div>'+
       (!lobby&&!end&&g.mode==='online'&&!net?.revealing?gaugeAttackDetails():'')+

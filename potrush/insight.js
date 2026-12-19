@@ -58,7 +58,7 @@
         const before=p.sum;
         p.sum=R.nextSum(view,before,b.card,{...b,bonus:p.bonus});
         p.bonus=0;
-        p.count+=b.second?2:1;
+        p.count+=R.size(b);
         const penalty=p.sum>=p.limit?p.count:0;
         if(check&&(before!==b.before||p.sum!==b.sum||p.limit!==b.limit||penalty!==b.penalty))return null;
         penalties[b.seat]=penalty;
@@ -116,10 +116,10 @@
     const view={n:g.n,phase:g.phase,round:h.round,turn:h.turn,special:g.special,options:g.options,
       players:g.players.map(({hero,perks})=>({hero,perks}))};
     const variants=[];
-    // Remove the companion, keeping the card that determined reveal order.
+    // Keep only the card that determined reveal order.
     // The comparison is for this turn only. Future hand/gauge value is unknown.
     if(mine.chain)variants.push(['chain',mine]);
-    else if(mine.second)variants.push([R.comboKind(mine.card,mine.second),{...mine,second:null}]);
+    else if(mine.second)variants.push([R.comboKind(mine.card,mine.second),{...mine,second:null,third:null}]);
     const traps=h.traps?.filter(a=>a.pot===mine.pot)||[];
     const singleTrap=traps.length===1&&traps[0].value===h.charges?.[mine.pot]?traps[0]:null;
     const source=singleTrap?(singleTrap.seat===seat?'내 덫':(names[singleTrap.seat]||'상대')+'의 덫'):
@@ -138,7 +138,9 @@
       const replay=compareTurn(view,h,mine,bid,kind);
       if(!replay)continue;
       const without=replay.penalties;
-      const label=kind==='chain'?comboName(mine.chain):kind==='incoming'?source:kind==='rainbow'&&mine.fake?'프리즘으로 먼저 내기':labels[kind];
+      const label=kind==='chain'?comboName(mine.chain):kind==='incoming'?source:
+        kind==='straight'&&g.options.freeRuns?(mine.third?'3장 연속':'2장 연속'):
+        kind==='rainbow'&&mine.fake?'프리즘으로 먼저 내기':labels[kind];
       const linked=[];
       let best=null;
       for(const e of h.events){

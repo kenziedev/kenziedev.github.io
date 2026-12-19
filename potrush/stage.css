@@ -208,11 +208,15 @@
 .bid .face.duo{isolation:isolate}
 .bid .duo .card:first-child{transform:translateX(23%) rotate(5deg) scale(.92);z-index:1}
 .bid .duo .card+.card{position:absolute;inset:0;transform:translateX(-23%) rotate(-5deg) scale(.92);z-index:0}
+.bid .run3 .card:first-child{transform:translate(35%,2%) rotate(6deg) scale(.82);z-index:2}
+.bid .run3 .card:nth-child(2){transform:translateY(-2%) scale(.82);z-index:1}
+.bid .run3 .card:last-child{transform:translate(-35%,2%) rotate(-6deg) scale(.82)}
 .bid.now .face.duo{transform:none}
 .bid .duo+.chip{z-index:2}
 #marquee.pair{background:linear-gradient(90deg,#432332f7,#62293c,#432332f7)}
 #marquee .winfx{width:min(13%,68px);animation-iteration-count:1}
 #marquee.straight .winfx{filter:hue-rotate(145deg)}
+#marquee.straight span{white-space:normal;word-break:keep-all}
 #row .duoCharge{position:absolute;top:23%;z-index:3;background:#064138;color:#9fffe8;font-size:clamp(11px,calc(13 * var(--u)),16px);font-weight:bold;white-space:nowrap;padding:2px 5px;box-shadow:0 2px #062727;border:1px solid #57dfc2;border-radius:3px;animation:duoCharge 1s ease-out both}
 @keyframes duoCharge{
   0%{transform:translateY(25%) scale(.75);opacity:.5}
@@ -222,6 +226,20 @@
 @media(max-width:700px) and (orientation:portrait), (max-width:570px){
   #lineup.comboTable #row{gap:2vw}
   #lineup.comboTable #row .bid{width:21vw}
+}
+@media(min-width:571px) and (max-height:610px) and (orientation:landscape){
+  #lineup.comboTable #row .bid{min-width:min(16dvh,11vw)}
+}
+@media(min-width:571px) and (max-height:420px) and (orientation:landscape){
+  /* Beside the cards instead of above them, so all three ranks and their
+     result fit without scrolling on a short phone screen. */
+  #game:has(#lineup.comboTable:not([hidden])){min-height:270px}
+  #lineup.comboTable #race{position:absolute;left:2vw;display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(min-width:571px) and (max-height:360px) and (orientation:landscape){
+  #game:has(#lineup.comboTable:not([hidden])){grid-template-rows:24fr 0 36fr 10fr 30fr}
+  #game:has(#lineup.comboTable:not([hidden])) #opponents{padding-top:18px}
+  #game:has(#lineup.comboTable:not([hidden])) #intel{justify-self:start;left:2vw;top:17dvh;max-width:17vw;padding:5px;white-space:normal;word-break:keep-all;gap:3px;flex-wrap:wrap}
 }
 
 /* Public hand proof stays visibly separate from the two cards being placed. */

@@ -64,12 +64,12 @@ const Coach=(()=>{
     add(locked&&g.locked.some(t=>t.seat&&t.pot===s.pot),'order','같은 팟에선 보통 큰 숫자부터 내요.');
     add(s.card&&partners(s.card).length&&!s.second,'pair','테두리가 빛나는 카드를 한 장 더 고르세요.');
     add(!locked&&p.hand.some(c=>partners(c).some(d=>d.value===c.value)),'combo','같은 숫자 두 장을 함께 내면 페어예요.');
-    add(!locked&&p.hand.some(c=>partners(c).some(d=>d.value!==c.value)),'straight','무늬가 같고 숫자가 이어지면 함께 낼 수 있어요.');
+    add(!locked&&p.hand.some(c=>partners(c).some(d=>d.value!==c.value)),'straight',g.options.freeRuns?'같은 무늬의 연속 2~3장은 매 턴 낼 수 있어요.':'무늬가 같고 숫자가 이어지면 함께 낼 수 있어요.');
     add(locked&&Rush.canWait(g,0),'wait','늦게 내면 앞사람이 팟을 비워 줄 수도 있어요.');
     return options[0];
   }
   function assist(){
-    if(!enabled()||g.preview)return;
+    if(!enabled()||g.preview||runExample(selection))return;
     const t=Lesson.index(g),s=selection;
     if(atTurn!==t){showing=null;atTurn=t}
     if(showing&&showing.locked!==!!g.locked)return;

@@ -49,7 +49,7 @@ function audioUpdate(){
 }
 function tension(level){
   pressure=level??(g.phase==='bet'?0:Math.max(0,...g.pots.map((p,i)=>{
-    const r=isDark(i)?0:p.sum/Rush.limit(g,i);return r>=.9?3:r>=.75?2:r>=.5?1:0;
+    const r=isDark(i)?0:shownSum(i)/Rush.limit(g,i);return r>=.9?3:r>=.75?2:r>=.5?1:0;
   })));
   audioUpdate();
 }
@@ -69,22 +69,31 @@ function formula(before,c,event){
   }
   if(isMagic(c))return before+' ÷ 2 → '+total;
   if(event?.second){
-    const brake=c.value+event.second.value-(total-before);
-    return before+'+'+c.value+'+'+event.second.value+(brake?'−'+brake:'')+'='+total;
+    const values=comboCards(event).map(c=>c.value).reverse();
+    const brake=values.reduce((sum,n)=>sum+n,0)-(total-before);
+    return before+'+'+values.join('+')+(brake?'−'+brake:'')+'='+total;
   }
   return before+' + '+(total-before)+' = '+total;
+}
+// On the table the bonus is already in the number players see. A history
+// entry retains the raw starting sum and the separately recorded bonus.
+function tableFormula(before,card,event){
+  if(!event.bonus)return formula(before,card,event);
+  if(isMagic(card))return before+' ÷ 2 → '+Math.floor(before/2)+' + '+event.bonus+(event.reroute?' + '+event.rerouteCost:'')+' = '+event.sum;
+  return formula(before+event.bonus,card,{...event,bonus:0});
 }
 const finalTurn=()=>g.round===2&&g.turn===4;
 const needLock=()=>g.options.blind&&!g.locked;
 const complete=()=>selection.chip!==null&&selection.pot!==null&&(needLock()||!!selection.card)&&(!selection.plan||!!selection.chain);
 const leadBadge=s=>g.lead===s?'<span class="lead" title="숫자와 무늬 색이 같으면 이 자리부터 시계 방향으로 내요">선</span>':'';
-function clearChoice(previewId,secondId){
-  // A network snapshot recreates the hand. Rebind both cards to the new
+function clearChoice(previewId,secondId,thirdId){
+  // A network snapshot recreates the hand. Rebind the selected cards to the new
   // objects, giving an already declared pair precedence over a preview.
   const target=g.locked?.[0],find=id=>g.players[0].hand.find(c=>c.id===id)??null;
   const card=target?find(target.card?.id??previewId):null;
   const second=card?find(target.second?.id??secondId):null;
-  selection={card,second,chain:target?.chain??null,chip:target?.chip??null,pot:target?.pot??null,manualWild:false,wait:false,brakeArmed:false,power:false};
+  const third=second&&!target?.chain&&g.options.freeRuns?find(thirdId):null;
+  selection={card,second,third,chain:target?.chain??null,chip:target?.chip??null,pot:target?.pot??null,manualWild:false,wait:false,brakeArmed:false,power:false};
 }
 function launchMatch({mode,n,level,options,seed,names:roster,tutorial=false,startup=false}){
   if(Online.active())return Online.open();
@@ -105,8 +114,8 @@ function defaultMatch(){
   launchMatch({mode:'classic',n:4,startup:true,
     level:[0,1,2].includes(prefs.level)?prefs.level:0,options:Modes.defaults()});
 }
-function beginBet(previewId,secondId,deal=true){
-  playing=fast=false;clearChoice(previewId,secondId);tension(0);clearFocus();Mood.clear();
+function beginBet(previewId,secondId,deal=true,thirdId){
+  playing=fast=false;clearChoice(previewId,secondId,thirdId);tension(0);clearFocus();Mood.clear();
   modeHeader();
   $('round').textContent=g.round;$('turn').textContent=g.turn;
   $('game').classList.toggle('final',finalTurn());
@@ -228,11 +237,13 @@ function pots(active=-1){
     const spent=g.phase==='bet'&&!g.locked&&!g.players[0].chips.some(c=>c===i||c===3);
     b.classList.toggle('spentPot',spent);
     pressed(b,on);b.disabled=g.phase!=='bet'||(!!g.locked&&!Rush.canFake(g)&&!Rush.canReroute(g))||netBusy();
-    Heat.set(b,dark?0:p.sum,l,p.cards.length);
-    b.setAttribute('aria-label',potNames[i]+' 팟 '+(dark?'미상':p.sum)+' / '+l+', '+p.cards.length+'장'+(special?' '+special.name:'')+(spent?' · 칩 소진':''));
-    b.querySelector('.value span').textContent=dark?'?':p.sum;
+    const bonus=potBonus(i),total=p.sum+bonus;
+    const firstBurst=!dark&&bonus>0&&(g.options.joker?Math.floor(p.sum/2)+bonus:total)>=l;
+    Heat.set(b,dark?0:total,l,p.cards.length);
+    b.setAttribute('aria-label',potNames[i]+' 팟 '+(dark?'미상':total)+' / '+l+', '+p.cards.length+'장'+(special?' '+special.name:'')+(spent?' · 칩 소진':''));
+    b.querySelector('.value span').textContent=dark?'?':total;
     b.querySelector('.value small').textContent=l;
-    b.classList.toggle('tight',!dark&&l-p.sum<=3);
+    b.classList.toggle('tight',!dark&&l-total<=3);
     b.classList.toggle('altered',!!special);
     b.classList.toggle('feint',on&&(isFake()||routing()));
     const alternative=Rush.canReroute(g)&&i!==g.locked[0].pot;
@@ -246,21 +257,23 @@ function pots(active=-1){
     badge.hidden=!show;
     if(show){
       const action=previewBid({seat:0,...selection,pot:i,chip:selection.chip??(g.players[0].chips.includes(i)?i:3)});
-      if(alternative)Object.assign(action,{second:null,power:false,wait:false});
+      if(alternative)Object.assign(action,{second:null,third:null,power:false,wait:false});
       const calc=Rush.preview(g,action);
       badge.classList.toggle('danger',!dark&&calc.sum>=l);
-      badge.textContent=dark?'합계 숨김':formula(p.sum,selection.card,{...action,...calc})+(calc.sum>=l?' !':'');
+      badge.textContent=dark?'합계 숨김':tableFormula(p.sum,selection.card,{...action,...calc})+(calc.sum>=l?' !':'');
     }
     const prior=g.options.adaptive&&g.phase==='bet'&&g.turn>1?g.history.at(-1)?.limits[i]:null;
     const shift=prior!=null&&prior!==l?'한도 '+prior+'→'+l:'';
-    if(shift&&!show&&!spent){
+    if(firstBurst&&!show){
+      badge.hidden=false;badge.textContent='첫 카드에 폭발';badge.classList.add('danger');
+    }else if(shift&&!show&&!spent){
       badge.hidden=false;badge.textContent=shift;badge.classList.remove('danger');
     }
-    badge.classList.toggle('capShift',!!shift&&!show&&!spent);
-    const notes=(shift?' · '+shift:'')+(carried?' · 지난 라운드 '+carried+'장 포함':'');
+    badge.classList.toggle('capShift',!firstBurst&&!!shift&&!show&&!spent);
+    const notes=(firstBurst?' · 첫 카드에 폭발':'')+(shift?' · '+shift:'')+(carried?' · 지난 라운드 '+carried+'장 포함':'');
     if(notes)b.setAttribute('aria-label',b.getAttribute('aria-label')+notes);
     b.title=potNames[i]+' 팟 · '+(spent?'칩 소진 · ':'')+l+' 이상이면 폭발'+(special?' · '+special.desc:'')+notes+(top&&!dark&&!onlyCarry?'\n'+p.cards.slice(carried).map(cardName).join('  '):'');
-    b.classList.remove('overload');sideBadges(b,i);
+    b.classList.remove('overload');sideBadges(b,i,bonus);
   });
   if(typeof Forecast!=='undefined')Forecast.render();
 }
@@ -269,7 +282,7 @@ function previewText(s){
   const i=s.pot;
   if(isDark(i))return '합계 숨김';
   const {sum,limit}=Rush.preview(g,previewBid({seat:0,...s}));
-  return sum>=limit?'<strong>터지면 벌점 '+(g.pots[i].cards.length+(s.second?2:1))+'장</strong>':'<b>'+sum+' / '+limit+'</b>';
+  return sum>=limit?'<strong>터지면 벌점 '+(g.pots[i].cards.length+Rush.size(s))+'장</strong>':'<b>'+sum+' / '+limit+'</b>';
 }
 function actionLabel(s){
   if(s.pot===null)return '팟을 골라 주세요';
@@ -325,7 +338,7 @@ function refresh(){
   }
   if(!needLock()&&g.options.refill&&g.turn===3&&s.card&&s.chip!==null){
     const last=p.chips.find(c=>c!==s.chip);
-    text+='<span class="nextHand">다음 턴 '+(last===3?'레인보우':potNames[last])+' · 손패 '+(p.hand.length-Number(!!s.second))+'장</span>';
+    text+='<span class="nextHand">다음 턴 '+(last===3?'레인보우':potNames[last])+' · 손패 '+(p.hand.length+1-Rush.size(s))+'장</span>';
   }
   if(!needLock()&&!g.options.refill&&g.turn===3&&s.card&&s.chip!==null){
     const next=p.hand.filter(c=>c!==s.card),last=p.chips.find(c=>c!==s.chip);
@@ -362,7 +375,7 @@ function submit(){
     const bid={seat:0,chip,pot,attack:selection.attack,...(selection.chain?{card,second,chain:selection.chain}:{})};
     if(g.tutorial)Lesson.lock(g,bid);
     else Rush.lock(g,bid,gameRandom);
-    clearChoice(card?.id,second?.id);players();refresh();Pulse.play('lock');showLinkedChips();return
+    clearChoice(card?.id,second?.id,selection.third?.id);players();refresh();Pulse.play('lock');showLinkedChips();return
   }
   Coach.clear();playing=true;Rush.reveal(g,{seat:0,...selection});Mood.clear();
   Pulse.play('deal');showOrder();playTurn(epoch);
@@ -430,7 +443,7 @@ function help(){
     '<h3>한 턴 진행하기</h3>'+turnHelp(opt)+chips+run+
     ruleSection('숫자가 큰 카드가 항상 먼저인가요?',order)+
     ruleSection(opt.reroute?'팟 바꾸기 · 레인보우와 우회':'레인보우 칩 쓰기',move)+
-    (opt.combo?ruleSection(opt.chain?'두 장 내기 · 페어, 연속, 투페어, 트리플':'두 장 내기 · 페어와 연속',comboHelp()):'')+
+    (opt.combo?ruleSection(opt.freeRuns?'연속과 페어 · 카드 여러 장 내기':opt.chain?'두 장 내기 · 페어, 연속, 투페어, 트리플':'두 장 내기 · 페어와 연속',comboHelp()):'')+
     ruleSection(opt.traps?'게이지 쓰기 · 덫과 브레이크':'게이지 쓰기 · 브레이크',gauge+(opt.traps?trapHelp(opt):''))+
     (opt.adaptive?ruleSection('팟 한도가 왜 바뀌나요?',potHelp()):'')+
     ruleSection(opt.handTax?'2라운드와 마지막 손패 벌점':'2라운드와 최종 순위',next)+
@@ -477,7 +490,7 @@ function results(){
     (fees?'<p class="center feeNote">합계 = 1R + 2R '+(withRelief?'− 덫 보상 ':'')+'+ 추가 벌점<br>손에 카드를 가장 많이 남긴 사람은 벌점 2장, 여러 명이면 각 1장씩 받아요. 모두 같으면 0장이에요.</p>':withRelief?'<p class="center feeNote">합계 = 1R − 덫 보상</p>':'')+
     (g.duel?'<p class="center">연장전 · '+g.duel.draws.map(b=>names[b.seat]+' '+cardName(b.card)).join(' / ')+'<br>선 '+names[g.duel.lead]+' · '+names[g.duel.winner]+' 승리</p>':'')+
     (rewards.length?'<button class="unlocked" id="unlocked">'+icon('crown')+' 새 수집품 · '+rewards.join(' · ')+' 〉</button>':'')+
-    (end?'':'<p class="center">'+(g.options.keepCards?'팟의 합계는 0부터 시작해요.<br>':'')+'벌점과 게이지는 그대로예요. 칩 4개를 다시 받아요.'+(isRun()&&(g.players[0].hero==='panda'||g.players[0].perks.includes('boost'))?'<br>라운드 시작 보너스만큼 게이지가 더 차요.':'')+(g.options.reroute?'<br>우회 '+(g.players[0].rerouteUsed?'사용 완료':'1회 남음'):'')+(g.options.handTax?'<br>손패 벌점은 2라운드가 끝날 때만 계산해요.':'')+'</p>')+
+    (end?'':'<p class="center">'+(g.options.keepCards?(g.history.at(-1)?.attacks?.length?'팟 합계를 0으로 돌린 뒤 덫 효과를 더해요.<br>':'팟의 합계는 0부터 시작해요.<br>'):'')+'벌점과 게이지는 그대로예요. 칩 4개를 다시 받아요.'+(isRun()&&(g.players[0].hero==='panda'||g.players[0].perks.includes('boost'))?'<br>라운드 시작 보너스만큼 게이지가 더 차요.':'')+(g.options.reroute?'<br>우회 '+(g.players[0].rerouteUsed?'사용 완료':'1회 남음'):'')+(g.options.handTax?'<br>손패 벌점은 2라운드가 끝날 때만 계산해요.':'')+'</p>')+
     '<div class="resultsBar"><button class="action" id="again">'+(end?(isRun()?Runs.nextLabel(g):g.mode==='online'?'대기실':'한 판 더'):'2라운드 시작')+'</button><button class="minor" id="past">턴 기록 보기</button></div>';
   openModal('results',title,markup);
   if(end&&!reduced){
@@ -532,7 +545,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.toLowerCase()==='q')$('brake')?.click();
   if(e.key.toLowerCase()==='t')$('delayPlay')?.click();
   if(e.key==='Escape'){
-    if(netBusy()){selection.card=selection.second=null;clearPlan()}
+    if(netBusy()){selection.card=selection.second=selection.third=null;clearPlan()}
     else clearChoice();
     refresh();
   }

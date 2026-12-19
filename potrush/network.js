@@ -167,7 +167,7 @@ function presentOnline(recapMine=''){
     g={...frame,mode:'online',history:[...d.game.history.slice(0,net.revealing-1),frame.history.at(-1)]};
     // Frames can arrive in a batch after a reconnect. Reconstruct the public
     // pre-reveal counts independently of the last turn rendered in this tab.
-    if(g.options.handTax)publicSizes=g.players.map(p=>p.hand.length+(g.queue.find(b=>b.seat===p.seat).second?2:1));
+    if(g.options.handTax)publicSizes=g.players.map(p=>p.hand.length+Rush.size(g.queue.find(b=>b.seat===p.seat)));
     playing=true;fast=d.turn>net.revealing+1;
     clearChoice();Mood.clear();modeHeader();players();showOrder();
     if(!fast)Pulse.play('deal');
@@ -179,6 +179,7 @@ function presentOnline(recapMine=''){
   const keepPreview=d.phase==='card'&&!d.submitted&&net.step===d.turn+':chip'&&!net.revealing;
   const previewId=keepPreview?selection.card?.id:undefined;
   const secondId=keepPreview?selection.second?.id:undefined;
+  const thirdId=keepPreview?selection.third?.id:undefined;
   net.step=d.turn+':'+d.phase;
   g=d.game;g.mode='online';
   if(d.phase==='end'){
@@ -192,7 +193,7 @@ function presentOnline(recapMine=''){
     endBoard();
     return;
   }
-  beginBet(previewId,secondId,!d.resumed);
+  beginBet(previewId,secondId,!d.resumed,thirdId);
   if(d.myDeclaration){
     // A reconnect can restore just the reserved trap. Ordinary cards may
     // still be previewed until reveal, unlike a declared pair.
@@ -208,7 +209,7 @@ function presentOnline(recapMine=''){
   if(recapMine&&d.phase==='chip'&&!d.submitted){
     const nextRound=d.turn===5;
     const carried=g.pots.reduce((n,p)=>n+(p.carriedCount||0),0);
-    if(nextRound)banner('rise','ROUND 2',g.options.keepCards?'팟 '+carried+'장 남음 · 합계는 0부터':
+    if(nextRound)banner('rise','ROUND 2',g.options.keepCards?'팟 '+carried+'장 남음 · '+(g.traps?.length?'덫 효과 포함':'합계는 0부터'):
       g.options.refill?'남은 카드에 새 카드 한 장을 더해요.':g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
     const paid=g.history.at(-1)?.trapRewards?.find(r=>!r.seat);
     if(paid)message(potNames[paid.pot]+' 덫','<span class="trapPayout'+(paid.amount?' credited':'')+'">'+Insight.rewardText(paid)+'</span>');

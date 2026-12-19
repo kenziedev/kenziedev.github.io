@@ -174,12 +174,11 @@ function paths(){
   const eligible=tags.map((_,k)=>rows.filter(x=>x.remaining.includes(k)||x.remaining.includes(3)).length);
   return {rows,fixed,eligible};
 }
-// For a chosen pot, match the total on its preview, including the brake
-// and any first-card effects. Without a pot there is only the base value.
+// Show what these cards add to the displayed pot after any brake.
 function comboAddition(s){
   const bid=previewBid({seat:0,...s});
   if(s.pot==null||isDark(s.pot))return Rush.playValue(bid,g);
-  return Rush.preview(g,bid).add;
+  return cardAddition(Rush.preview(g,bid));
 }
 function renderIntel(){
   const bar=$('intel');
@@ -213,15 +212,21 @@ function renderIntel(){
   }
   if(['end','break'].includes(g.phase))info=g.phase==='end'?'게임 종료':'1라운드 종료';
   if(g.options.combo&&g.phase==='bet'){
-    name='콤보 '+comboLeft(p)+'회';
+    name=(g.options.freeRuns?'페어 계열 ':'콤보 ')+comboLeft(p)+'회';
+    const example=runExample(selection);
     if(selection.second){
       name=comboLabel(selection);
-      info=cardName(selection.card)+' 기준으로 순서 결정 · 팟 +'+comboAddition(selection);
+      const extra=p.hand.filter(c=>extendsRun(selection,c));
+      info=extra.length?(extra.length===1?cardName(extra[0])+'도 누르면':'빛나는 카드를 더하면')+' 3장 연속':
+        cardName(selection.card)+' 기준으로 순서 결정 · 팟 +'+comboAddition(selection);
+    }else if(example){
+      name='3장 연속 가능';
+      info=example.map(cardName).join(' → ');
     }
-    else if(!p.comboUsed&&selection.card&&partners(selection.card).length)info='빛나는 카드도 누르면 두 장을 내요';
+    else if(selection.card&&partners(selection.card).length)info='빛나는 카드도 누르면 두 장을 내요';
     else if(g.options.handTax&&finalTurn()&&!selection.card)info='손패 최다 +2 · 공동 +1 · 모두 같으면 0';
     else if(g.options.handTax&&g.round===2&&!selection.card&&Rush.handFees(g)[0])info='이대로 끝나면 손패 벌점 +'+Rush.handFees(g)[0]+'장';
-    else if(!g.history.length&&!g.locked&&!p.comboUsed&&p.hand.some(c=>partners(c).length))info='표시된 카드를 눌러 짝을 찾아요';
+    else if(!g.history.length&&!g.locked&&p.hand.some(c=>partners(c).length))info='표시된 카드를 눌러 짝을 찾아요';
     else if(g.options.adaptive&&g.turn===1&&!g.locked)info='팟이 터지면 다음 턴 한도가 올라요';
   }else if(g.options.refill&&g.phase==='bet')name='한 장 보충';
   const links=claimsPublic();
@@ -250,7 +255,7 @@ function renderIntel(){
       }else if(traps.length+attacks.length===1){
         const a=traps[0]||attacks[0],active=traps.length>0;
         name=a.seat===0?'내 덫':names[a.seat]+'의 덫';
-        info=(active?'이번 턴 첫 카드':'다음 턴 예상')+' · '+potNames[a.pot]+' +'+(active?a.value:Rush.trapBonus(g.pots[a.pot].cards.length));
+        info=(active?'이번 턴':'다음 턴 예상')+' · '+potNames[a.pot]+' +'+(active?a.value+' 포함':Rush.trapBonus(g.pots[a.pot].cards.length));
       }else{
         name='덫 '+(traps.length+attacks.length)+'건';
         info='이번 턴 '+traps.length+'건 · 다음 턴 '+attacks.length+'건';
@@ -260,7 +265,7 @@ function renderIntel(){
   if(g.phase==='bet'&&g.locked&&selection.chain){
     const s=selection;
     name=comboLabel(s);
-    info=potNames[s.pot]+' +'+comboAddition(s)+' · '+bonusDest(s.chain)+' 첫 카드 +'+Rush.chainBonus(g,s.chain);
+    info=potNames[s.pot]+' +'+comboAddition(s)+' · '+bonusDest(s.chain)+' +'+Rush.chainBonus(g,s.chain)+' 포함';
   }
   bar.innerHTML='<b>'+name+'</b><span class="hint">'+info+'</span>'+icon('help');
 }
@@ -276,7 +281,7 @@ function showIntel(){
   const sketch='<h3>'+(g.locked?'다음 턴의 상대 칩':'상대가 보유한 칩')+'</h3>'+rows.map(x=>'<div class="pathRow">'+avatar(x.seat)+'<b>'+names[x.seat]+'</b>'+x.remaining.map(k=>chip(k)).join('')+
     '<small>'+(x.remaining.length===1?(x.remaining[0]===3?'어느 팟이든':potNames[x.remaining[0]]+' 칩'):'')+'</small></div>').join('')+
     (g.turn===4||g.turn===3&&g.locked?'<p>숫자는 상대에게 남은 칩의 개수예요. 레인보우 칩은 어느 팟이든 고를 수 있어요.</p>':'<p>예를 들어 빨강 옆에 2가 보이면 상대 두 명이 빨강에 낼 수 있어요. 레인보우가 남은 상대는 세 팟에 모두 포함돼요.</p>');
-  const readiness=g.options.combo&&g.phase==='bet'?'<div class="drawSummary">남은 콤보 '+g.players.map(p=>'<span>'+names[p.seat]+' <b>'+comboLeft(p)+'회</b></span>').join('')+'</div>':'';
+  const readiness=g.options.combo&&g.phase==='bet'?'<div class="drawSummary">'+(g.options.freeRuns?'남은 페어·투페어·트리플 ':'남은 콤보 ')+g.players.map(p=>'<span>'+names[p.seat]+' <b>'+comboLeft(p)+'회</b></span>').join('')+'</div>':'';
   const note=special?'<div class="goal">'+potNames[special.pot]+' 팟 · '+Rush.traits[special.id].name+'</div><p>'+Rush.traits[special.id].desc+'</p>':'';
   const chips=g.phase==='bet'&&!(g.locked&&g.turn===4)?sketch:'';
   openModal('intel','이번 판 · '+(isRun()?Runs.label(g):Modes.label(g.mode)),(isRun()?'<p>통과 목표 <b>'+goalLabel()+'</b> · 현재 '+Rush.rank(g,0)+'위</p>':'')+gaugeAttackDetails()+openChains(claimsPublic())+readiness+chips+note+extras+ability+rerouteHelp()+(g.options.combo?comboHelp():'')+potHelp()+handHelp()+
@@ -302,11 +307,11 @@ function chooseRoute(pot){
   const s=selection,from=g.locked[0].pot;
   if(!Rush.canReroute(g)||pot===s.pot||netBusy()||playing)return;
   if(!routing()){
-    s.stored={card:s.card,second:s.second,wait:s.wait,brakeArmed:s.brakeArmed};
-    s.wait=s.brakeArmed=s.power=false;s.second=null;
+    s.stored={card:s.card,second:s.second,third:s.third,wait:s.wait,brakeArmed:s.brakeArmed};
+    s.wait=s.brakeArmed=s.power=false;s.second=s.third=null;
   }else if(pot===from&&s.stored){
     s.wait=s.stored.wait;s.brakeArmed=s.stored.brakeArmed;
-    if(s.card===s.stored.card)s.second=s.stored.second;
+    if(s.card===s.stored.card){s.second=s.stored.second;s.third=s.stored.third}
     delete s.stored;
   }
   s.pot=pot;Pulse.play('tick');refresh();
