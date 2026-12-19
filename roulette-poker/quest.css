@@ -197,4 +197,7 @@ dialog .pinSelect img{width:100%}
 .actor[hidden],.hp[hidden]{display:none}
 .actor:disabled{opacity:1}
 #actors .actor:not([hidden]):focus-visible{outline-offset:0}
-#shell{max-height:none}
+/* Animated sprite sheets and effects extend outside the battlefield. These layers
+   must clip without becoming scroll containers when a unit leaves the scene. */
+#game,#scene,#shell{overflow:clip;overflow-anchor:none}
+#actors,#effects{overflow-anchor:none}
