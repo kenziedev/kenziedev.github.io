@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151328">
+  <meta name="description" content="룰렛을 한 번 돌리면 52장에서 뽑힌 다섯 장이 차례로 공격합니다. 포커 합동기와 파티의 기술로 흑룡을 물리치세요.">
+  <title>룰렛 포커 · 별빛 원정</title>
+  <link rel="icon" href="assets/quest/idle/gem.png">
+  <link rel="preload" href="assets/ui/Jua-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/quest/scenes/dusk.png" as="image">
+  <link rel="stylesheet" href="quest.css?v=071">
+</head>
+<body>
+  <main id="shell">
+    <div id="game">
+      <header>
+        <h1><img class="gem" src="assets/quest/idle/gem.png" alt="">룰렛 포커</h1>
+        <div id="where"><b id="wave">WAVE 01 / 05</b><i>◆</i><span id="whereName">노을 고개</span></div>
+        <nav aria-label="게임 조작">
+          <button id="fast" title="빠르게" aria-pressed="false"><img src="assets/ui/fastForward.png" alt="빠르게"></button>
+          <button id="sound" title="소리" aria-pressed="false"><img src="assets/ui/audioOff.png" alt="소리"></button>
+          <button id="help" title="게임 방법"><img src="assets/ui/question.png" alt="게임 방법"></button>
+          <button id="reset" title="처음부터"><img src="assets/ui/return.png" alt="처음부터"></button>
+        </nav>
+      </header>
+      <section id="scene" aria-label="전장">
+        <div id="vista"></div><div id="bridge"></div>
+        <div id="barrier"><span>결계</span><b id="life"></b></div>
+        <div id="actors"></div>
+        <div id="effects" aria-hidden="true"></div>
+        <div id="callout"></div>
+      </section>
+      <section id="action" aria-label="룰렛과 손패">
+        <div id="rotor">
+          <svg id="wheel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" aria-hidden="true"></svg>
+          <div id="spokes"></div><div id="tip">▼</div>
+          <button id="spin" aria-label="돌리기">
+            <img class="gem" src="assets/quest/idle/gem.png" alt="">
+            <span>돌리기</span><small>52 CARDS</small>
+          </button>
+        </div>
+        <div id="handArea">
+          <div class="title"><i></i><h2 id="grade">운명의 다섯 장</h2><i></i></div>
+          <div id="cards" aria-label="이번 손패"></div>
+          <div id="story" role="status"></div>
+          <div id="party" aria-label="영웅과 합동기"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+  <noscript>이 게임은 JavaScript가 필요합니다.</noscript>
+  <script src="assets/quest/sprites.js?v=070"></script>
+  <script src="quest.js?v=070"></script>
+  <script src="quest-sound.js?v=070"></script>
+  <script src="quest-stage.js?v=070"></script>
+  <script src="quest-ui.js?v=070"></script>
+</body>
+</html>

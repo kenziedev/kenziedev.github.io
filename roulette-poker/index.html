@@ -4,21 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#151328">
-  <meta name="description" content="룰렛을 한 번 돌리면 52장에서 뽑힌 다섯 장이 차례로 공격합니다. 포커 합동기와 파티의 기술로 흑룡을 물리치세요.">
-  <title>룰렛 포커 · 별빛 원정</title>
+  <meta name="description" content="웨이브마다 받은 마나로 룰렛을 돌리고 포커 족보에 따라 용병을 소환하세요. 흑룡과 적 무리로부터 별빛 성을 지키는 실시간 디펜스.">
+  <title>룰렛 포커 · 별빛 수성전</title>
   <link rel="icon" href="assets/quest/idle/gem.png">
   <link rel="preload" href="assets/ui/Jua-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/quest/scenes/dusk.png" as="image">
   <link rel="stylesheet" href="quest.css?v=071">
+  <link rel="stylesheet" href="siege.css?v=080">
 </head>
 <body>
   <main id="shell">
     <div id="game">
       <header>
         <h1><img class="gem" src="assets/quest/idle/gem.png" alt="">룰렛 포커</h1>
-        <div id="where"><b id="wave">WAVE 01 / 05</b><i>◆</i><span id="whereName">노을 고개</span></div>
+        <div id="where"><b id="wave">WAVE 01 / 05</b><i>◆</i><span id="whereName">성문 방어</span></div>
         <nav aria-label="게임 조작">
-          <button id="fast" title="빠르게" aria-pressed="false"><img src="assets/ui/fastForward.png" alt="빠르게"></button>
+          <button id="collection">도감 0/20</button>
+          <button id="pause" aria-label="일시정지" title="일시정지 (P)">Ⅱ</button>
           <button id="sound" title="소리" aria-pressed="false"><img src="assets/ui/audioOff.png" alt="소리"></button>
           <button id="help" title="게임 방법"><img src="assets/ui/question.png" alt="게임 방법"></button>
           <button id="reset" title="처음부터"><img src="assets/ui/return.png" alt="처음부터"></button>
@@ -26,10 +28,11 @@
       </header>
       <section id="scene" aria-label="전장">
         <div id="vista"></div><div id="bridge"></div>
-        <div id="barrier"><span>결계</span><b id="life"></b></div>
-        <div id="actors"></div>
-        <div id="effects" aria-hidden="true"></div>
-        <div id="callout"></div>
+        <img id="fort" alt="별빛 성" src="assets/quest/scenes/fort.png">
+        <canvas id="field" aria-label="전장. 적을 눌러 포격하거나 방향키로 조준 후 F로 포격하세요."></canvas>
+        <div id="mana"></div>
+        <div id="wall"><span id="life"></span><i></i></div>
+        <div id="support"></div>
       </section>
       <section id="action" aria-label="룰렛과 손패">
         <div id="rotor">
@@ -37,14 +40,14 @@
           <div id="spokes"></div><div id="tip">▼</div>
           <button id="spin" aria-label="돌리기">
             <img class="gem" src="assets/quest/idle/gem.png" alt="">
-            <span>돌리기</span><small>52 CARDS</small>
+            <span>돌리기</span><small>마나 1 소모</small>
           </button>
         </div>
         <div id="handArea">
-          <div class="title"><i></i><h2 id="grade">운명의 다섯 장</h2><i></i></div>
+          <div class="title"><i></i><h2 id="grade">첫 용병 소환</h2><i></i></div>
           <div id="cards" aria-label="이번 손패"></div>
           <div id="story" role="status"></div>
-          <div id="party" aria-label="영웅과 합동기"></div>
+          <div id="party" aria-label="용병 부대"></div>
         </div>
       </section>
     </div>
@@ -54,7 +57,9 @@
   <script src="assets/quest/sprites.js?v=070"></script>
   <script src="quest.js?v=070"></script>
   <script src="quest-sound.js?v=070"></script>
-  <script src="quest-stage.js?v=070"></script>
-  <script src="quest-ui.js?v=070"></script>
+  <script src="assets/quest/company.js?v=080"></script>
+  <script src="siege.js?v=080"></script>
+  <script src="siege-stage.js?v=080"></script>
+  <script src="siege-ui.js?v=080"></script>
 </body>
 </html>
