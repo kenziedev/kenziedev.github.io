@@ -1,0 +1,92 @@
+/* On a capture, keep the movement local to the well. The rest of the
+   table stays visible so players can still follow pending bids. */
+#game>.flight{z-index:2}
+#game:has(#lineup:not([hidden])) #ticker{z-index:5;background-color:#071e2bf0}
+#game:has([data-blast]) #intel,
+body:has(.mood-line) #game:has(#lineup:not([hidden])) #intel{visibility:hidden}
+.pot[data-blast] {
+  --blast-sky:#fff5c4;
+  --blast-edge:#ee7641;
+  --blast-core:#a1263c;
+  --blast-ink:#461b34;
+  z-index:4;
+  container-type:inline-size;
+}
+.pot[data-blast="2"]{--blast-sky:#ffdf77;--blast-edge:#ff8629;--blast-core:#aa233e}
+.pot[data-blast="3"]{--blast-sky:#ffffe4;--blast-edge:#ff5f77;--blast-core:#aa2145}
+.pot[data-blast="4"]{--blast-sky:#fffbc0;--blast-edge:#ffa428;--blast-core:#931537;--blast-ink:#381133}
+.pot[data-blast] :is(.stack,.pot-label,.value){visibility:hidden}
+#game .impactLabel.rushImpact{
+  --time:.71s;
+  isolation:isolate;
+  animation:rushLand calc(var(--time) / var(--pace)) ease-out both;
+  line-height:1.12;
+  gap:4cqw;
+}
+#game [data-blast="2"] .rushImpact{--time:.87s}
+#game [data-blast="3"] .rushImpact{--time:1.14s}
+#game [data-blast="4"] .rushImpact{--time:1.39s}
+#game .impactLabel.rushImpact.ownHit{--time:1.04s}
+#game :is([data-blast="3"],[data-blast="4"]) .rushImpact.ownHit{--time:1.25s}
+#game .rushImpact b{
+  font-size:14cqw;line-height:1.1;
+  letter-spacing:-.04em;-webkit-text-stroke:0;color:var(--blast-sky);
+  text-shadow:.09em 0 var(--blast-ink),-.09em 0 var(--blast-ink),0 -.09em var(--blast-ink),0 .15em var(--blast-core),0 .24em var(--blast-ink)
+}
+#game .rushImpact strong{
+  padding:.16em .38em .18em;
+  font-size:19cqw;white-space:nowrap;
+  box-shadow:inset 0 2px #fff4b546,0 .11em var(--blast-ink),0 .21em #1a112f99;
+  color:#fffdea;background:var(--blast-core);
+  transform:rotate(-3deg);
+}
+#game [data-blast="2"] .rushImpact b{font-size:13cqw}
+#game :is([data-blast="3"],[data-blast="4"]) .rushImpact b{font-size:16cqw}
+#game :is([data-blast="3"],[data-blast="4"]) .rushImpact strong{
+  font-size:21cqw;background:#fff5cc;color:var(--blast-core);
+  box-shadow:0 .12em var(--blast-edge),0 .25em var(--blast-ink)
+}
+#game .rushImpact.ownHit b{font-size:13cqw;color:#fff9ca}
+#game .rushImpact.ownHit strong{background:#ffe182;color:var(--blast-ink)}
+#game .rushImpact.ownHit.huge strong{background:#fff9d2;color:#88203b}
+#game .rushImpact small{
+  position:absolute;bottom:calc(100% - 12cqw);
+  padding:2px .58em;background:var(--blast-ink);
+  font-size:clamp(11px,10cqw,21px);color:#ffdd77;
+  line-height:1.3;font-weight:bold;
+  border:1px solid var(--blast-edge);white-space:nowrap
+}
+:is([data-blast="3"],[data-blast="4"]) .rushImpact:before{
+  content:"";position:absolute;inset:3% -2% 6%;z-index:-1;
+  background:radial-gradient(ellipse,var(--blast-ink) 30%,var(--blast-core) 51%,var(--blast-edge) 60%,var(--blast-sky));
+  clip-path:polygon(0 36%,17% 34%,8% 12%,33% 23%,41% 1%,52% 19%,71% 1%,67% 23%,95% 10%,86% 35%,100% 38%,87% 52%,99% 70%,80% 68%,84% 91%,65% 80%,53% 100%,42% 80%,16% 96%,20% 73%,1% 79%,11% 58%);
+}
+#game [data-blast="4"] .rushImpact:before{inset:-6% -7% -3%}
+#game:has(.pot:is([data-blast="3"],[data-blast="4"])) .pot:not([data-blast]){filter:brightness(.65)}
+#game .lane.rushLead{color:#ffe672;background:#49344a;box-shadow:inset 0 0 0 2px #ffcf57,0 0 14px #ffd95f7a}
+#marquee.rushCrown{
+  box-shadow:inset 0 5px #ffdc75,inset 0 -5px #d18a37;
+  background:repeating-linear-gradient(-52deg,#ffffff05 0 8px,transparent 8px 16px),linear-gradient(90deg,#122d3a,#045952,#122d3a)
+}
+#marquee.rushCrown span{display:flex;align-items:center;color:#fff7d1;gap:.45em}
+#marquee.rushCrown span .icon{color:#ffdc67;width:1.3em;height:1.3em}
+.hitStrip.blastRun{--lit:#ffdb86;--edge:#f38748;--dark:#681d3c;gap:.7em}
+.blastRun span{display:flex;align-items:center;gap:.26em}
+.blastRun .chip{width:1.35em}
+.blastRun span strong{color:var(--color);font-size:1em}
+.blastRun span:last-child strong{color:#fff9cd}
+@keyframes rushLand{
+  from{opacity:.25;scale:.68;rotate:3deg}
+  14%{opacity:1;scale:1.12;rotate:-4deg}
+  30%,82%{opacity:1;scale:1;rotate:0deg}
+  100%{opacity:1;scale:1;rotate:0deg}
+}
+@media(max-width:460px){
+  .hitStrip.blastRun{gap:.48em;padding:0 .6em}
+  .blastRun span{gap:.13em}
+}
+#game.revealPaused :is(.pot,.pot *,.impactLabel.rushImpact,.bid .face,.bid .face *,.hitStrip,.hitShower *,.winfx,#marquee),
+#game.revealPaused .hitShower::before,#game.revealPaused .hitShower::after{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+  #game .impactLabel.rushImpact,#game .hitStrip.blastRun{animation:none}
+}

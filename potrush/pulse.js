@@ -6,7 +6,7 @@ const Pulse=(()=>{
   let ctx, muted=false, paused=false, level=0, speed=1, timer, beats=0;
   const ready=()=>ctx?.state==='running'&&!muted&&!paused&&!document.hidden;
 
-  function render(cue,count,pace){
+  function render(cue,count,pace,streak){
     const wave=new Float32Array(rate*1.3);
     let end=0, seed=117;
     const time=1/Math.sqrt(pace);
@@ -69,12 +69,35 @@ const Pulse=(()=>{
         paper(0,.75);paper(.105,.75);
         line([67,76],.103,.17);
         break;
-      case 'boom':
-        tone(0,183,.53,.27,43,.3);
-        tone(0,348,.26,.13,84);
-        noise(0,.61,.29,.145);
-        noise(0,.115,.18,-.4);
-        for(let i=0;i<count;i++)paper(.116+.063*i,.95-i*.046);
+      case 'windup':
+        tone(0,76,.37,.145,146,.28);
+        tone(.13,152,.17,.065,312);
+        noise(.082,.26,.067,-.23);
+        break;
+      case 'boom': {
+        // Low end follows the size of the captured stack. The short, bright
+        // top note climbs from G through B, D and G across a single reveal.
+        const big=count>=7,huge=count>=10,body=huge?.85:big?.67:count>=4?.52:.33;
+        const key=[0,67,71,74,79,83,86][streak];
+        tone(0,183,body,big?.25:.21,huge?39:big?47:count>=4?60:82,.3);
+        tone(0,348,body*.55,.11,84);
+        noise(0,body,big?.27:.22,.145);
+        noise(0,.115,.14,-.4);
+        line([key,key+12],.065,.24,streak===1?.05:.08,.037);
+        for(let i=0;i<count;i++)paper(.105+.044*i,.78-i*.035);
+        if(big){
+          tone(.13,112,.55,.09,51,.28);
+          line([key+7,key+12],.068,.29,.047,.205);
+        }
+        if(huge){
+          noise(.19,.44,.105,.2);
+          line([key+12,key+7,key+12,key+19],.07,.29,.037,.32);
+        }
+        break;
+      }
+      case 'lead':
+        line([67,71,74,83],.072,.32,.067);
+        line([55,62,67],.105,.38,.05);
         break;
       case 'rainbow':
         line([67,71,74,78,81,86],.058,.21);
@@ -125,12 +148,12 @@ const Pulse=(()=>{
       voices.delete(voice);
     }
   }
-  function emit(cue,count,volume,ambient){
+  function emit(cue,count,volume,ambient,streak=1){
     if(!ready()||voices.size>=8)return;
-    const pace=ambient?1:speed, key=cue+'-'+count+'-'+pace;
+    const pace=ambient?1:speed, key=cue+'-'+count+'-'+pace+'-'+streak;
     try{
       if(!bank.has(key)){
-        const buffer=render(cue,count,pace);
+        const buffer=render(cue,count,pace,streak);
         if(!buffer)return;
         bank.set(key,buffer);
       }
@@ -146,9 +169,9 @@ const Pulse=(()=>{
       voices.add(voice);
     }catch{/* Optional sound must never interrupt a turn. */}
   }
-  function play(cue,amount=1){
-    const count=cue==='boom'?Math.max(1,Math.min(8,Math.round(amount)||1)):1;
-    emit(cue,count,speed===1?1:.84,false);
+  function play(cue,amount=1,streak=1){
+    const count=cue==='boom'?Math.max(1,Math.min(10,Math.round(amount)||1)):1;
+    emit(cue,count,speed===1?1:.84,false,Math.max(1,Math.min(6,Math.round(streak)||1)));
   }
   function beat(){
     if(!ready()||!level||level===4)return;

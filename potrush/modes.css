@@ -9,7 +9,7 @@
 #modal.md-welcome #content{background:transparent;max-height:94dvh;padding-block:20px 28px}
 .md-wordmark{outline:0;text-align:center;font:clamp(26px,5.4vw,43px)/1.15 Arcade,monospace;letter-spacing:-2px;color:#fff9e9;text-shadow:0 4px #b78367,0 8px #061322}
 .md-wordmark em{color:var(--gold);text-shadow:0 4px #cf6838,0 8px #061322}
-.md-tagline{margin:22px 0 26px;text-align:center;font-size:16px;color:#e3f6ef;text-shadow:0 2px #081424}
+.md-tagline{margin:22px 0 26px;line-height:1.65;text-align:center;font-size:16px;color:#e3f6ef;text-shadow:0 2px #081424}
 .md-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .md-classic{--lit:#9ffee1;--face:#124746;--dark:#082c33;--line:#46bb9c;--shadow:#0b564f}
 .md-rogue{--lit:#ffde8e;--face:#3d3561;--dark:#211c42;--line:#9a86d1;--shadow:#433068}
@@ -38,15 +38,13 @@
 .md-copy>span{color:#e4edf2;font-size:16px;line-height:1.5}
 .md-copy strong{font-size:15px;margin-top:6px;background:#06162385;box-shadow:0 2px #ffffff1f;color:var(--lit);padding:7px 13px;clip-path:var(--px)}
 .md-list+.md-row{margin-top:24px}
-.md-row,.md-picks,.md-ruleline,.md-friend,.md-friends{display:flex;align-items:center;gap:10px}
+.md-row,.md-picks,.md-friend,.md-friends{display:flex;align-items:center;gap:10px}
 .md-row{justify-content:space-between;padding:6px 9px 6px 14px;min-height:52px;background:#0b2030;border-radius:4px}
 .md-row+.md-row{margin-top:5px}
 .md-row>span{font-size:16px;font-weight:bold;color:#daedee;flex-shrink:0}
 .md-picks{flex:1;max-width:305px;gap:6px}
 .md-picks button{flex:1;white-space:nowrap;min-width:0;min-height:40px;line-height:1.2;font-weight:bold;background:#2a475b;color:#dfeeed;font-size:15px;border-radius:4px;box-shadow:inset 0 2px #426078,inset 0 -3px #162b3b,0 2px #091623}
 .md-picks button[aria-pressed=true]{background:#15685d;color:var(--cream);box-shadow:inset 0 0 0 2px var(--aqua),inset 0 -5px #114438,0 2px #061823}
-.md-ruleline{color:#d5ecee;font-size:15px;padding:0 4px 15px;line-height:1.5}
-.md-ruleline .chip{width:32px}
 #content .md-solo .action{margin:16px 0 4px}
 .md-friend{margin-top:18px;width:100%;min-height:78px;padding:10px 18px;border:2px solid #47bead;background:#154d50;box-shadow:inset 0 2px #ffffff20,inset 0 -5px #0c333b,0 0 0 3px #071724,0 5px #071724;border-radius:6px;text-align:left;gap:17px}
 .md-friend .avatar{width:36px;filter:drop-shadow(0 2px #081322)}
@@ -70,7 +68,7 @@
   .md-copy{gap:5px;padding:10px 2px;background:linear-gradient(90deg,var(--face),var(--dark))}
   .md-copy b{font-size:20px}.md-copy>span{font-size:14px}.md-copy strong{font-size:14px;padding:5px 8px;margin-top:3px}
   .md-row{padding:6px;gap:7px}
-  .md-picks{gap:5px}.md-row>span,.md-picks button,.md-ruleline,.md-tagline{font-size:14px}
+  .md-picks{gap:5px}.md-row>span,.md-picks button,.md-tagline{font-size:14px}
   .md-tagline{margin:20px 0 23px;text-wrap:balance}
 }
 @media(max-width:365px){
@@ -86,8 +84,98 @@
   .md-copy strong{margin:0;padding:4px 7px;font-size:14px}.md-art{max-height:92px}
   #modal.md-welcome #content{padding-block:10px 16px}
 }
-.md-strategy{color:#dbeeed;font-size:14px;line-height:1.5;word-break:keep-all;display:grid;gap:5px;margin:0 2px 14px}
-.md-strategy b{color:var(--aqua);margin-right:5px}
-.md-strategy>div+div b{color:#ffda8c}
-@media(max-width:525px){.md-strategy{font-size:13px}.md-ruleline{padding-bottom:10px}}
-@media(max-height:720px){.md-strategy{font-size:12px;margin-bottom:8px}.md-row{min-height:42px;padding-block:3px}.md-row button{min-height:36px}}
+
+/* Practice is an optional first hand, separate from the two destinations. */
+.md-intro{
+  width:100%;display:flex;align-items:center;gap:14px;text-align:left;position:relative;
+  color:#392517;background:#ffda6b;border-radius:7px;padding:12px 20px 14px;margin-bottom:20px;
+  box-shadow:inset 0 3px #fff6ab,inset 0 -5px #d88135,0 0 0 3px #061421,0 5px #061421;
+}
+.md-intro:active{transform:translateY(2px)}
+.md-intro .icon{font-size:26px}
+.md-intro b{display:block;font-size:19px}
+.md-intro small{font-size:14px}
+.md-intro:after{content:"▶";margin-left:auto}
+.md-picker .textbtn{min-height:36px;margin:16px auto 0}
+.md-paused{display:grid;gap:14px}
+#content .md-paused button{margin:0}
+.md-paused .textbtn{min-height:32px}
+#modal[data-panel=classic] #modaltitle{outline:none}
+.md-basics{color:#dbeeed;font-size:14px;line-height:1.55;margin-top:20px;background:#0b2030;border-radius:5px}
+.md-basics summary{text-align:center;cursor:pointer;padding:11px;color:#d5edeb}
+.md-basics summary:focus-visible{outline:2px dashed var(--gold);outline-offset:2px}
+.md-basics[open]{padding-bottom:10px}
+.md-basics>div{margin:6px 12px 10px}
+.md-basics b{color:var(--aqua)}
+.md-basics .comboExamples{margin:9px 8px}
+.md-rewards{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center}
+.md-rewards span{padding:6px 2px;background:#0d3241;border-radius:4px}
+.md-rewards b{display:block}
+.md-rewards span+span b{color:var(--gold)}
+@media(max-width:525px){
+  .md-basics{font-size:13px}
+  .md-intro{gap:9px;padding:9px 13px 11px}
+  .md-intro .icon{font-size:22px}
+  .md-intro b{font-size:17px}.md-intro small{font-size:13px}
+}
+@media(max-width:490px){
+  .md-basics .comboExamples>div{flex-direction:column;text-align:center}
+}
+@media(max-width:365px){
+  .md-basics{font-size:12px}
+  .md-basics .comboExamples{grid-template-columns:1fr}
+  .md-basics .comboExamples>div{flex-direction:row;justify-content:center;text-align:left}
+  .md-friend{gap:9px;padding:9px 11px}
+  .md-friend small{font-size:12px}
+  .md-friend .avatar{width:31px}
+}
+@media(max-height:720px){
+  .md-row{min-height:42px;padding-block:3px}.md-row button{min-height:36px}
+  .md-tagline{margin:16px auto;font-size:14px}
+  .md-friend{margin-top:13px;min-height:62px;padding-block:6px}
+  .md-basics,.md-config .textbtn{margin-top:13px}
+}
+@media(max-height:620px){
+  #modal.md-welcome #content{padding-block:10px 17px}
+  .md-tagline{margin:12px auto;font-size:13px}
+  .md-wordmark{font-size:24px}
+  .md-intro{padding-block:7px 9px;margin-bottom:14px}
+  .md-list{gap:14px}
+  .md-art{min-height:100px}
+  .md-copy{padding-block:6px;gap:3px}
+  .md-copy strong{margin-top:0}
+  #modal[data-panel=classic] #content{max-height:calc(94dvh - 60px);padding-block:9px}
+  #modal[data-panel=classic]{max-height:94dvh}
+  #modal[data-panel=classic] .modalhead{padding-block:6px}
+}
+@media(max-height:475px) and (orientation:landscape){
+  .md-intro span{display:flex;align-items:center;gap:16px}
+  .md-intro b{font-size:16px}.md-intro small{font-size:13px}
+  .md-intro .icon{font-size:18px}
+  .md-art{min-height:0;max-height:72px}
+  .md-tagline{line-height:1.4}
+}
+@media(max-height:350px) and (min-width:526px){
+  .md-tagline br{display:none}
+  .md-tagline{margin-block:13px 10px}
+  .md-art{max-height:64px}
+}
+@media(max-height:530px) and (min-width:526px){
+  #modal[data-panel=classic]{width:min(646px,94vw)}
+  #modal[data-panel=classic] #content{padding-inline:12px}
+  .md-config{display:grid;grid-template-columns:1.36fr minmax(0,1fr);gap:12px 16px;align-items:start}
+  .md-solo{grid-area:1/1/4/2;min-width:0}
+  .md-solo .md-row{padding-inline:7px;gap:6px}
+  .md-solo .md-picks{gap:4px}
+  .md-solo .md-picks button,.md-solo .md-row>span{font-size:13px}
+  #content .md-solo .action{margin-top:9px}
+  .md-config .md-friend,.md-config .textbtn,.md-config .md-basics{margin:0;grid-column:2}
+  .md-config .md-friend{min-height:74px;padding:6px 9px;gap:8px;align-self:center}
+  .md-config .md-friend small{font-size:12px}
+  .md-config .md-friend .avatar{width:28px}
+  .md-config .md-friend .icon{display:none}
+  .md-config .md-basics{font-size:12px}
+  .md-config .md-basics .comboExamples{grid-template-columns:1fr}
+  .md-config .md-basics .comboExamples>div{flex-direction:column;text-align:center}
+  .md-config .md-rewards{grid-template-columns:1fr}
+}

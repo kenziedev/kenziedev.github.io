@@ -1,0 +1,63 @@
+/* The alert replaces the intel strip only while an attributable hit resolves. */
+#game:has(.hitStrip) :is(#intel,#chainBar){visibility:hidden}
+.hitStrip,.hitShower{--lit:#ffd766;--edge:#ed8149;--dark:#542039;--shine:#fff7b0;pointer-events:none;user-select:none}
+.hitStrip.byChain,.hitShower.byChain{--lit:#81ffdf;--edge:#23baaf;--dark:#182c53;--shine:#e0fff4}
+.hitStrip{
+ position:absolute;grid-row:2 / 3;place-self:center;z-index:10;
+ display:flex;align-items:center;justify-content:center;gap:.65em;
+ min-width:min(97%,23em);max-width:98%;height:clamp(26px,4.5dvh,49px);padding:0 1.1em;
+ clip-path:var(--px);background:linear-gradient(90deg,var(--dark),#121830 33% 67%,var(--dark));
+ color:var(--cream);font-size:clamp(12px,min(3.6vw,2.1dvh),22px);font-weight:bold;white-space:nowrap;
+ box-shadow:inset 0 2px var(--lit),inset 0 -3px var(--edge);text-shadow:0 2px #080f21;
+ animation:hitSlam calc(.28s / var(--pace)) cubic-bezier(.25,.7,.3,1.16) both
+}
+.hitStrip b{color:var(--lit)}
+.hitStrip strong{color:var(--shine);font-size:1.12em;line-height:1}
+.hitStrip svg{display:block;flex:none;width:1.5em;height:1.45em;color:var(--lit)}
+.hitStrip .hitDiv{width:.5em;height:.5em;border-right:3px solid var(--edge);border-top:3px solid var(--edge);transform:rotate(45deg)}
+.hitStrip.huge{
+ --lit:#ffe271;--edge:#ff8f40;--dark:#84213c;
+ background:repeating-linear-gradient(112deg,#ffffff0b 0 5px,transparent 5px 10px),linear-gradient(90deg,var(--dark),#531e39 35% 65%,var(--dark))
+}
+.hitStrip.other{--lit:#ffd5b7;--edge:#c27972;--dark:#4b2535;--shine:#fff5de}
+.hitShower{position:absolute;z-index:7;inset:0;display:grid;place-items:center}
+.hitShower:before,.hitShower:after{
+ content:"";position:absolute;inset:8%;border:clamp(3px, .65vw,7px) solid var(--lit);border-radius:50%;
+ box-shadow:0 0 16px var(--edge),inset 0 0 15px var(--edge);
+ animation:hitWave calc(.58s / var(--pace)) ease-out both
+}
+.hitShower:after{border-color:var(--shine);border-style:dashed;animation-delay:calc(.095s / var(--pace))}
+.hitShower i{
+ position:absolute;width:7.5%;aspect-ratio:1;background:var(--shine);transform:rotate(var(--direction));
+ clip-path:polygon(35% 0,65% 0,65% 28%,100% 28%,100% 64%,65% 64%,65% 100%,35% 100%,35% 64%,0 64%,0 28%,35% 28%);
+ animation:hitRay calc(.78s / var(--pace)) cubic-bezier(.15,.63,.3,1) var(--offset) both
+}
+.hitShower i:nth-child(even){width:5%;background:var(--lit);clip-path:none}
+.hitShower i:nth-child(3n){background:var(--edge);clip-path:none;height:3%;width:10%}
+.hitShower.huge:after{animation-iteration-count:2;animation-duration:calc(.44s / var(--pace))}
+#game .impactLabel.ownHit{animation:hitPunch calc(.99s / var(--pace)) ease-out both}
+#game .impactLabel.ownHit b{font-size:clamp(14px,min(4.1vw,3.5dvh),42px);color:#fff9cc;-webkit-text-stroke:0;text-shadow:2px 0 #7f2557,-2px 0 #7f2557,0 3px #eb436b,0 5px #471632}
+#game .impactLabel.ownHit strong{background:#ffd35b;color:#34172d;box-shadow:0 3px #af472c,0 6px #421834}
+#game .impactLabel.ownHit.huge strong{background:#fff9c6;color:#87253d;box-shadow:0 3px #ff853d,0 6px #691c38}
+#game .lane.hitLane{box-shadow:inset 0 0 0 2px #ff8960,0 0 12px #eb515a88;color:#ffd58b}
+#game .lane.hitLane b{color:#ffd58b}
+#game .lane.hitSource{box-shadow:inset 0 0 0 2px #8deac6,0 0 9px #87eed74d}
+#game.paused :is(.hitStrip,.hitShower *,.impactLabel.ownHit),#game.paused .hitShower:before,#game.paused .hitShower:after{animation-play-state:paused}
+@keyframes hitSlam{from{opacity:0;transform:translateY(-6px) scaleX(.38)}72%{transform:translateY(1px) scaleX(1.025)}to{opacity:1;transform:none}}
+@keyframes hitPunch{from{opacity:.3;transform:scale(.54)}17%{transform:scale(1.17) rotate(-4deg);opacity:1}37%,78%{transform:none;opacity:1}to{opacity:0;transform:translateY(-12%) scale(.95)}}
+@keyframes hitWave{0%{opacity:.88;transform:scale(.4)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes hitRay{
+ from{opacity:0;transform:rotate(var(--direction)) translateX(12%)}
+ 16%{opacity:1}
+ 70%{opacity:.95}
+ to{opacity:0;transform:rotate(var(--direction)) translateX(var(--travel)) rotate(185deg) scale(.55)}
+}
+@media(max-width:360px),(max-height:530px){
+ .hitStrip{min-width:min(95%,22em);padding:0 .65em;gap:.45em;font-size:12px;height:23px}
+ .hitStrip svg{width:1.25em;height:1.25em}
+}
+@media(prefers-reduced-motion:reduce){
+ #game .impactLabel.ownHit,.hitStrip{animation:none}
+ .hitShower{display:none}
+}
+body:has(.hitStrip) .mood-line{visibility:hidden}

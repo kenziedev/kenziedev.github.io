@@ -19,7 +19,7 @@ function handHelp(){
  return g.options.handTax?'<h3>마지막 손패 벌점</h3><p>2라운드 마지막 턴이 끝나면 손에 카드가 가장 많이 남은 사람은 <b>+2장</b>, 공동 최다는 <b>각자 +1장</b>을 더해요. 네 명 모두 같으면 벌점이 없어요. 손패 표시가 주황색이면 현재 최다예요. 콤보를 쓰면 손패를 한 장 더 줄일 수 있어요.</p>':'';
 }
 function roundPotNote(){
- return g.options.keepCards?'1라운드에 남은 팟은 장수만 이월하고 합계는 0으로 돌아가요.':g.options.carry?'남은 팟은 2라운드까지 이월돼요.':'라운드가 끝나면 남은 팟은 비워요.';
+ return g.options.keepCards?'팟에 남은 카드는 그대로 두고 합계만 0으로 돌려요.':g.options.carry?'남은 팟은 2라운드까지 이월돼요.':'라운드가 끝나면 남은 팟은 비워요.';
 }
 function refillCopy(){
  return '6장으로 시작해 마지막 턴을 제외하고 매 턴 한 장씩 받아요. 2라운드에도 남은 패를 그대로 쓰고 한 장만 더 받아요.';
@@ -72,7 +72,7 @@ function comboReview(h){
  return openChains(used.filter(e=>e.chain))+chainReview(h)+'<div class="comboReview">'+used.map(e=>{
   const index=h.events.indexOf(e);
   const other=h.events.slice(index+1).find(x=>x.pot===e.pot&&x.penalty);
-  const result=e.penalty?'직접 획득 +'+e.penalty+'장':other?names[other.seat]+' +'+other.penalty+'장':'팟에 두 장 추가';
+  const result=e.penalty?'벌점 +'+e.penalty+'장':other?names[other.seat]+' +'+other.penalty+'장':'팟에 두 장 추가';
   return '<div><b>'+names[e.seat]+' · '+comboLabel(e)+'</b> '+handName(e)+' <span>'+result+'</span></div>';
  }).join('')+'</div>';
 }
@@ -80,7 +80,7 @@ function roundRecap(end){
  if(!g.options.refill)return '';
  const me=g.players[0],events=g.history.flatMap(h=>h.events),doubles=events.filter(e=>e.second);
  const plays=doubles.filter(e=>!e.seat),linked=doubles.filter(e=>e.chain).length;
- return '<div class="drawSummary">'+(!end?'<b>남은 '+me.hand.length+'장 유지 · 새 카드 1장'+(g.options.combo?' · 콤보 회복':'')+'</b>':
+ return '<div class="drawSummary">'+(!end?'<b>손패 '+me.hand.length+'장 유지 · 1장 보충'+(g.options.combo?' · 콤보 회복':'')+'</b>':
  '<b>클래식 · 4인전</b>')+
  (g.options.combo?'<span>내 콤보 '+plays.length+'회　/　전체 '+doubles.length+'회'+(g.options.chain?' · 연쇄 '+linked+'회':'')+'</span>':'')+'</div>';
 }

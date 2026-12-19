@@ -10,7 +10,7 @@ function netBusy(){
 // committed, even while the room is waiting for the last player's chip.
 function canPreviewWhileWaiting(){
   return !!net?.data&&!net.revealing&&net.data.phase==='chip'&&
-    (net.pending||net.data.submitted)&&!net.data.myDeclaration&&!selection?.chain&&g.phase==='bet'&&needLock();
+    (net.pending||net.data.submitted)&&!net.data.myDeclaration?.chain&&!selection?.chain&&g.phase==='bet'&&needLock();
 }
 function onlineHuman(seat){
   return !!net?.data?.humans[seat];
@@ -34,6 +34,7 @@ function resetNetwork(){
 function clearOnlineTable(){
   epoch++;playing=fast=false;
   resetNetwork();resetStage();tension(0);
+  Coach.reset(false);
   rewards=[];recap='';
 }
 function onlineLobby(){
@@ -105,7 +106,7 @@ function renderNetState(){
         for(const el of $('pots').querySelectorAll('.preview'))el.hidden=true;
         text+=' · 칩 공개 후 합계 표시';
       }
-      text+='<span class="nextHand">나만 보는 선택 · 변경 가능</span>';
+      text+='<span class="nextHand">칩 공개 후에도 카드를 바꿀 수 있어요.</span>';
     }
     message(net.pending?'칩 전송 중':'상대 칩 대기',text);
   }else if(needLock()){
@@ -156,6 +157,8 @@ function onlineUpdate(data){
 }
 function presentOnline(recapMine=''){
   const d=net.data;
+  // A deadline can advance the table while the trap picker is open.
+  if(dialog.open&&dialog.dataset.panel==='gaugeAttack')dialog.close();
   const frame=d.frames.find(f=>networkTurn(f)>net.done);
   if(frame){
     net.revealing=networkTurn(frame);
@@ -191,9 +194,14 @@ function presentOnline(recapMine=''){
   }
   beginBet(previewId,secondId,!d.resumed);
   if(d.myDeclaration){
-    const {card,second,pot,chip,chain}=d.myDeclaration;
-    const inHand=c=>g.players[0].hand.find(a=>a.id===c.id);
-    Object.assign(selection,{card:inHand(card),second:inHand(second),chip,pot,chain});
+    // A reconnect can restore just the reserved trap. Ordinary cards may
+    // still be previewed until reveal, unlike a declared pair.
+    const {card,second,pot,chip,chain,attack}=d.myDeclaration;
+    Object.assign(selection,{chip,pot,attack});
+    if(chain){
+      const inHand=c=>g.players[0].hand.find(a=>a.id===c.id);
+      Object.assign(selection,{card:inHand(card),second:inHand(second),chain});
+    }
     refresh();
   }
   if(d.phase==='card'){Pulse.play('lock');showLinkedChips()}
@@ -202,7 +210,9 @@ function presentOnline(recapMine=''){
     const carried=g.pots.reduce((n,p)=>n+(p.carriedCount||0),0);
     if(nextRound)banner('rise','ROUND 2',g.options.keepCards?'팟 '+carried+'장 이월 · 합계 0 · 콤보 회복':
       g.options.refill?'남은 패 유지 · 1장 보충 · 콤보 회복':g.options.reserve?'남겨 둔 '+cardName(g.players[0].hand[0])+' + 새 카드 4장':'칩과 카드를 새로 받았어요.',1450);
-    message(recapMine,nextRound?'2라운드 시작 · 칩을 고르세요.':'다음 칩을 고르세요.');
+    const paid=g.history.at(-1)?.trapRewards?.find(r=>!r.seat);
+    if(paid)message(potNames[paid.pot]+' 덫','<span class="trapPayout'+(paid.amount?' credited':'')+'">'+Insight.rewardText(paid)+'</span>');
+    else message(recapMine,nextRound?'2라운드 시작 · 칩을 고르세요.':'다음 칩을 고르세요.');
   }
 }
 function finishNetworkFrame(recapMine){

@@ -105,9 +105,10 @@ const Online=(()=>{
       // Dismiss the previous game's results or history before the timer starts.
       if(dialog.open)dialog.close();
       sound(0);
-    }else if(ours()&&showing==='room'&&panelKey!==roomKey())roomPanel();
+    }
     if(pendingErrors)tell('다시 연결됐어요.');
     onlineUpdate({...data,resumed});
+    if(ours()&&showing==='room'&&panelKey!==roomKey())roomPanel();
   }
   async function request(action,extra={},seat=session){
     const auth=action==='create'||action==='join',resumed=action==='poll'&&!room;
@@ -122,7 +123,7 @@ const Online=(()=>{
     const ctrl=new AbortController();
     ctrl.passive=passive;flight=ctrl;
     if(!passive)busy(true);
-    const params={action,protocol:14,...extra};
+    const params={action,protocol:18,...extra};
     if(!auth)Object.assign(params,{code:seat.code,token:seat.token,match:room?.match??seat.match,after:room?after:seat.after||0});
     const timeout=setTimeout(()=>ctrl.abort(),leaving?4500:10500);
     let data,error;
@@ -179,6 +180,11 @@ const Online=(()=>{
       const {kind,pots,proof}=selection.chain;
       args.chain={kind,pots,proof:proof.map(c=>c.id)};
     }
+    // A trap is a separate chip-phase choice. The server determines its
+    // strength from the next pot state and debits the gauge at reveal.
+    if(action==='lock'&&selection.attack&&room.protocol===18){
+      args.attack={kind:'trap',pot:selection.attack.pot};
+    }
     if(action==='bid')Object.assign(args,{wait:!!selection.wait,power:!!selection.power});
     return request(action,args);
   }
@@ -206,7 +212,7 @@ const Online=(()=>{
       '<div class="on-tabs options"><button id="onNew" class="opt" aria-pressed="true">방 만들기</button><button id="onFind" class="opt" aria-pressed="false">코드로 입장</button></div>'+
       '<form id="onForm" autocomplete="off">'+
         '<label class="on-field">닉네임<input id="onName" maxlength="7" placeholder="한글 · 영문 · 숫자 1~7자" autocomplete="off" spellcheck="false" required></label>'+
-        '<div id="onCreate" class="on-rules">'+chip(3)+' 4인전 · 콤보 2회 · 가변 한도 · 우회</div>'+
+        '<div id="onCreate" class="on-rules">'+chip(3)+' 4인전 · 콤보 · 연쇄 · 덫 · 우회</div>'+
         '<label class="on-field" id="onJoin" hidden>방 코드<input id="onCode" autocapitalize="characters" autocomplete="off" placeholder="코드 6자리" maxlength="6" spellcheck="false"></label>'+
         '<p class="on-sub" id="onDesc">두 명부터 시작할 수 있어요. 빈자리는 AI가 채워요.</p>'+
         '<button id="onGo" type="submit" class="action">방 만들기</button>'+
@@ -242,7 +248,7 @@ const Online=(()=>{
     };
     if(!allowSave)tell('이 탭에서 저장을 허용해야 새로고침 후 다시 연결돼요.');
   }
-  function roomKey(){return JSON.stringify([room.match,room.turn,room.phase,room.host,room.hostSeat,room.names,room.humans])}
+  function roomKey(){return JSON.stringify([room.match,room.turn,room.phase,room.host,room.hostSeat,room.names,room.humans,!!net?.revealing])}
   async function copyInvite(link){
     const value=link?location.origin+location.pathname+'#room='+room.code:room.code;
     const button=$(link?'onLink':'onCopy');
@@ -296,8 +302,10 @@ const Online=(()=>{
       (lobby?'<p class="on-sub">'+(local?'친구에게 서버의 LAN 주소와 방 코드를 알려 주세요.':'링크로 접속하면 코드가 입력돼요.')+'</p>':'')+
       '<div class="on-caption"><b>'+room.n+'인전</b><span>'+subtitle+'</span></div>'+
       '<div class="on-seats">'+seats+'</div>'+
-      '<div class="on-rules">'+chip(3)+(room.protocol===14?' 라운드당 콤보 2회 · 한 판에 우회 1회':
+      '<div class="on-rules">'+chip(3)+(room.protocol===18?' 덫 2칸 · 브레이크 4칸 · 우회 1회':
+        room.protocol===14?' 라운드당 콤보 2회 · 한 판에 우회 1회':
         room.protocol===13?' 6장 시작 · 매 턴 1장 보충 · 연쇄 콤보':' 칩 공개 · 페이크 · 후공 · 브레이크'+(lobby||room.reserve?' · 한 장 킵':''))+'</div>'+
+      (!lobby&&!end&&g.mode==='online'&&!net?.revealing?gaugeAttackDetails():'')+
       (room.phase==='card'&&g.mode==='online'&&!net?.revealing?openChains(claimsPublic()):'')+
       '<p class="on-sub">'+hint+'</p>'+
       '<div class="on-ops"><button class="minor" id="onLeave">나가기</button><button class="action" id="onPrimary" '+(enabled?'':'disabled')+'>'+primary+'</button></div>');

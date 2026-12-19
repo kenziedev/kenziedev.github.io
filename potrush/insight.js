@@ -1,5 +1,5 @@
 // Compare a completed turn with the same plays minus one tactic at a time.
-// Never inspect the draw pile, hands, locked choices or next queue.
+// Read only submitted cards and public declarations, never the hidden hand or draw pile.
 (function(root){
   'use strict';
   const node=typeof module!=='undefined'&&module.exports;
@@ -48,7 +48,7 @@
       const state=new Map([...start].map(([pot,s])=>[pot,{...s}]));
       // Only remove this caster's +2. Other players may have charged the same
       // pot. WAIT, fake and priority can all change who receives the charge.
-      if(!check&&kind==='chain')for(const i of mine.chain.pots)state.get(i).bonus=Math.max(0,state.get(i).bonus-2);
+      if(!check&&kind==='chain')for(const i of mine.chain.pots)state.get(i).bonus=Math.max(0,state.get(i).bonus-R.chainBonus(view,mine.chain));
       if(!check&&kind==='incoming')state.get(mine.pot).bonus=0;
       const penalties=[];
       for(const b of bids){
@@ -71,6 +71,43 @@
     return {penalties:replay(bids,false),order:bids.indexOf(alternative)+1};
   }
 
+  // Remove only this attack, preserving the other charges, action order and resets.
+  function attackEffects(g,h,a,names=[]){
+    const label=a.kind==='trap'?'덫':a.carried?'이월 연쇄':'연쇄';
+    return R.attackDeltas(g,h,a).map(({target,delta,actual,without})=>{
+      const who=names[target]||'상대',self=a.seat===target;
+      return {kind:a.kind,label,target,delta,actual,without,
+        tone:(self?delta<0:delta>0)?'positive':'negative',
+        text:label+' · '+who+' '+(delta>0?'+':'−')+Math.abs(delta)+'장',
+        detail:who+' · '+label+' 없을 때 '+without+'장 / 실제 '+actual+'장'};
+    });
+  }
+  function rewardText(reward){
+    if(!reward)return '';
+    if(reward.kind==='refund')return '아무도 안 밟음 · '+(reward.amount?'게이지 +1칸':'게이지 가득');
+    return '덫 적중 · '+(reward.amount?'벌점 −1장':'벌점 이미 0장');
+  }
+  function carriedSources(g,h){
+    const idx=g.history?.indexOf(h)??-1;
+    if(idx<1||h.turn===1)return [];
+    const prev=g.history[idx-1];
+    return prev.events.flatMap(b=>(b.chain?.pots||[]).filter(i=>h.carried?.[i]&&prev.nextCharges?.[i])
+      .map(pot=>({seat:b.seat,pot,kind:'chain',carried:true,value:R.chainBonus(g,b.chain)})));
+  }
+  // A public declaration may resolve after its victim. Read only the public
+  // chain fields of pending cards. Compare removing each individual source.
+  function hits(g,h){
+    if(!h?.charges?.some(Boolean))return [];
+    const claims=h===g.history?.at(-1)&&g.phase==='reveal'?g.queue:h.events;
+    const sources=[...(h.traps||[]),...carriedSources(g,h)];
+    for(const b of claims)if(b.chain)for(const pot of b.chain.pots){
+      sources.push({seat:b.seat,kind:'chain',pot,value:R.chainBonus(g,b.chain)});
+    }
+    return sources.flatMap(a=>attackEffects(g,h,a)
+      .filter(e=>e.target!==a.seat&&e.delta>0)
+      .map(e=>({kind:a.kind,carried:!!a.carried,seat:a.seat,pot:a.pot,value:a.value,
+        target:e.target,actual:e.actual,without:e.without,delta:e.delta})));
+  }
   function reviews(g,h,seat=0,names=[]){
     if(!h?.counts||h.events?.length!==g.n||new Set(h.events.map(e=>e.seat)).size!==g.n)return [];
     const mine=h.events.find(e=>e.seat===seat);
@@ -82,6 +119,10 @@
     // The comparison is for this turn only. Future hand/gauge value is unknown.
     if(mine.chain)variants.push(['chain',mine]);
     else if(mine.second)variants.push([R.comboKind(mine.card,mine.second),{...mine,second:null}]);
+    const traps=h.traps?.filter(a=>a.pot===mine.pot)||[];
+    const singleTrap=traps.length===1&&traps[0].value===h.charges?.[mine.pot]?traps[0]:null;
+    const source=singleTrap?(singleTrap.seat===seat?'내 덫':(names[singleTrap.seat]||'상대')+'의 덫'):
+      traps.length?'추가 효과':h.carried?.[mine.pot]?'이월 연쇄':'연쇄';
     if(h.charges?.[mine.pot])variants.push(['incoming',mine]);
     if(mine.reroute)variants.push(['reroute',{...mine,pot:mine.announced,reroute:false,rerouteCost:0}]);
     if(mine.wait)variants.push(['wait',{...mine,wait:false}]);
@@ -96,7 +137,7 @@
       const replay=compareTurn(view,h,mine,bid,kind);
       if(!replay)continue;
       const without=replay.penalties;
-      const label=kind==='incoming'&&h.carried?.[mine.pot]?'이월 연쇄':kind==='rainbow'&&mine.fake?'프리즘 선공':labels[kind];
+      const label=kind==='incoming'?source:kind==='rainbow'&&mine.fake?'프리즘 선공':labels[kind];
       const linked=[];
       let best=null;
       for(const e of h.events){
@@ -106,12 +147,12 @@
         const delta=e.penalty-without[target];
         const self=target===seat;
         if(!self&&best&&Math.abs(best.delta)>=Math.abs(delta))continue;
-        const how=label+(kind==='wait'||kind==='rainbow'?'으로':'로');
+        const how=label+(kind==='wait'||kind==='rainbow'||label.endsWith('덫')?'으로':'로');
         const effect=self?Math.abs(delta)+'장 '+(delta<0?'회피':'더 받음'):
           (names[target]||'상대')+' '+(delta>0?'+':'−')+Math.abs(delta)+'장';
         const result={kind,label,text:how+' '+effect,target,delta,actual:e.penalty,without:without[target]};
         if(kind==='chain'){
-          result.detail=(names[target]||'상대')+' · 내 연쇄 +2 없이 '+result.without+'장 / 실제 '+result.actual+'장';
+          result.detail=(names[target]||'상대')+' · 내 연쇄 +'+R.chainBonus(view,mine.chain)+' 없이 '+result.without+'장 / 실제 '+result.actual+'장';
           result.tone=delta>0?'positive':'negative';
           linked.push(result);
           continue;
@@ -136,16 +177,24 @@
         const actual=kind==='wait'?h.events.indexOf(mine)+1:mine.sum-mine.before;
         const value=kind==='power'?'합산값 '+previous+' → '+actual:
           previous===actual?actual+'번째 유지':previous+'번째 → '+actual+'번째';
-        outcomes.push({kind,label,text:label+' · '+value,detail:'장수 변화 없음',tone:'neutral'});
+        outcomes.push({kind,label,text:label+' · '+value,detail:'벌점 변화 없음',tone:'neutral'});
       }
     }
-    const priority=v=>v.kind==='chain'&&v.delta>0?3:v.target===seat?2:v.delta?1:0;
+    const shots=[...(h.traps||[]),...carriedSources(g,h)];
+    for(const a of shots)if(a.seat===seat){
+      const changes=attackEffects(g,h,a,names);
+      for(const change of changes){
+        if(a===singleTrap&&change.target===seat&&outcomes.some(e=>e.kind==='incoming'))continue;
+        outcomes.push(change);
+      }
+    }
+    const priority=v=>v.kind==='trap'&&v.delta>0&&v.target!==seat?4:v.kind==='chain'&&v.delta>0&&v.target!==seat?3:v.target===seat?2:v.delta?1:0;
     outcomes.sort((a,b)=>priority(b)-priority(a)||Math.abs(b.delta||0)-Math.abs(a.delta||0));
     // Moving a prism already includes the rainbow benefit. Show one
     // explanation for that move, with a separate line if Brake was used.
     if(mine.fake){
       const move=outcomes.find(v=>v.kind==='fake'||v.kind==='rainbow');
-      return outcomes.filter(v=>v===move||v.kind==='power'||v.kind==='pair'||v.kind==='straight'||v.kind==='incoming');
+      return outcomes.filter(v=>['chain','trap'].includes(v.kind)||v===move||v.kind==='power'||v.kind==='pair'||v.kind==='straight'||v.kind==='incoming');
     }
     return outcomes;
   }
@@ -163,15 +212,18 @@
     const mine=h.events.find(e=>e.seat===0);
     if(!mine)return '';
     const fee=seat=>g.players[seat].handFee||0;
-    const start=g.players[0].total-mine.penalty-fee(0);
-    const prior=1+h.events.filter(e=>g.players[e.seat].total-e.penalty-fee(e.seat)<start).length;
+    const opening=e=>g.players[e.seat].total-e.penalty-fee(e.seat)+
+      (h.trapRewards?.find(r=>r.seat===e.seat&&r.kind==='hit')?.amount||0);
+    const start=opening(mine);
+    const prior=1+h.events.filter(e=>opening(e)<start).length;
     const place=R.rank(g,0);
     const change=prior===place?place+'위 유지':prior+'위 → '+place+'위';
     const main='마지막 턴 · 나 '+potNames[mine.pot]+' +'+mine.penalty+'장'+(fee(0)?' · 손패 벌점 +'+fee(0)+'장':'')+' · '+change;
     const rival=h.events.reduce((best,e)=>e.seat!==0&&e.penalty>(best?.penalty??mine.penalty)?e:best,null);
-    return main+(rival?'\n'+names[rival.seat]+' '+potNames[rival.pot]+' +'+rival.penalty+'장':'');
+    const reward=rewardText(h.trapRewards?.find(r=>!r.seat));
+    return main+(reward?'\n'+reward:'')+(rival?'\n'+names[rival.seat]+' '+potNames[rival.pot]+' +'+rival.penalty+'장':'');
   }
-  const api={review,reviews,summary,chainBurst};
+  const api={rewardText,hits,attackEffects,review,reviews,summary,chainBurst};
   if(node)module.exports=api;
   else root.Insight=api;
 })(globalThis);

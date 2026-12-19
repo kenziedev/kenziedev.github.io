@@ -70,6 +70,7 @@ const Heat=(()=>{
     }
   }
   function paint({c,critical,offset}){
+    if(c.canvas.closest('.revealPaused'))return;
     const t=motion.matches?2:Math.floor(performance.now()/105)+offset;
     c.clearRect(-64,-64,128,128);
     if(critical)cracks(c);
@@ -115,16 +116,41 @@ const Heat=(()=>{
     state.badge.textContent=left>0?left+' 남음':'';
     animate();
   }
-  function shockwave(c,t,particles){
-    c.clearRect(-84,-84,168,168);
+  function shockwave(c,t,particles,tier){
+    const half=c.canvas.width/2;
+    c.clearRect(-half,-half,half*2,half*2);
     if(t<.55){
-      const r=34+27*(1-(1-t/.55)**2);
+      const r=34+(tier===1?18:27)*(1-(1-t/.55)**2);
       const thickness=Math.ceil(5*(1-t/.55));
       // A stepped annulus, broken into arcs as it dissipates.
       for(let i=0;i<400;i++){
         const a=i*Math.PI/200;
         if(Math.sin(a*13)<t*4-1.2)continue;
         dot(c,Math.cos(a)*r,Math.sin(a)*r,t<.18?'#fff9bc':'#ffb340',thickness);
+      }
+    }
+    if(tier>=3){
+      // Triangular spokes drawn on the same pixel grid as the chip.
+      // Larger hits leave an extra stepped ring after the initial impulse.
+      const count=tier===4?18:12,u=Math.min(1,t/.65);
+      const radius=38+(tier===4?48:31)*(1-(1-u)**3);
+      const length=(1-u)*(tier===4?29:21);
+      for(let n=0;n<count;n++){
+        const a=(n+u*.28)*Math.PI*2/count;
+        const x=Math.cos(a),y=Math.sin(a);
+        for(let i=0;i<length;i++){
+          const r=radius+i;
+          const w=Math.ceil(3*(length-i)/length);
+          dot(c,x*r-w,y*r-w,i<length*.42?'#fff9cc':tier===4?'#ffb62c':'#ff7663',w*2);
+        }
+      }
+      if(tier===4&&t>.18&&t<.8){
+        const r=32+65*Math.sqrt((t-.18)/.62);
+        for(let i=0;i<320;i++){
+          const a=i*Math.PI/160;
+          if(Math.sin(a*18)<(t-.48)*3)continue;
+          dot(c,Math.cos(a)*r,Math.sin(a)*r,t<.48?'#fffcef':'#ff9738',t<.48?2:1);
+        }
       }
     }
     for(const p of particles){
@@ -141,19 +167,20 @@ const Heat=(()=>{
       }
     }
   }
-  function hit(button,count,speed=1){
+  function hit(button,count,speed=1,tier=2){
     impacts.get(button)?.();
     if(motion.matches)return;
-    const c=layer(button,168),duration=650/speed;
-    const particles=Array.from({length:26+Math.min(count,8)*4},(_,i)=>{
+    const c=layer(button,[0,148,168,200,248][tier]);
+    const duration=[0,435,610,875,1120][tier]/speed;
+    const particles=Array.from({length:10+tier*10+Math.min(count,10)*2},(_,i)=>{
       const angle=i*2.4+Math.random()*.4;
       return {dx:Math.cos(angle),dy:Math.sin(angle),start:32+Math.random()*11,
-        life:.5+Math.random()*.5,travel:17+Math.random()*22,width:i%3===0?5:3,
+        life:.5+Math.random()*.5,travel:8+tier*6+Math.random()*tier*7,width:i%3===0?5:3,
         star:i%5===0,color:fire[2+i%3]};
     });
-    const start=performance.now();
+    let elapsed=0,prior=performance.now();
     button.style.setProperty('--shock-time',320/speed+'ms');
-    button.classList.add('heat-impact');
+    if(tier>1)button.classList.add('heat-impact');
     let id;
     function clear(){
       cancelAnimationFrame(id);
@@ -163,13 +190,15 @@ const Heat=(()=>{
       impacts.delete(button);
     }
     function frame(now){
-      const t=Math.max(0,(now-start)/duration);
+      if(!button.closest('.revealPaused'))elapsed+=Math.max(0,Math.min(80,now-prior));
+      prior=now;
+      const t=elapsed/duration;
       if(t>=1||motion.matches||!button.isConnected)return clear();
       shockwave(c,t,particles);
       id=requestAnimationFrame(frame);
     }
     impacts.set(button,clear);
-    frame(start);
+    frame(prior);
   }
   function reset(){
     impacts.forEach(clear=>clear());

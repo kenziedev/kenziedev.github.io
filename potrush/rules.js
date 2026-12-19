@@ -57,6 +57,31 @@
   ]);
   const heroSeats=['panda','cat','ghost','frog','octopus','bat'];
   const validKey=(items,key)=>typeof key==='string'&&Object.hasOwn(items,key);
+  // Player objects survive both rounds, but neither a replay frame nor any
+  // public perspective carries this table. Only the acting AI consults it.
+  const playStyles=new WeakMap();
+  function assignStyles(g,key){
+    const bots=g.players.filter(p=>!(g.options.humans??[0]).includes(p.seat));
+    if(!bots.length)return;
+    // This stream must never advance the shuffle, draw or tactical RNG.
+    let x=2166136261;
+    for(let i=0;i<key.length;i++)x=Math.imul(x^key.charCodeAt(i),16777619);
+    const roll=()=>{
+      let t=x=(x+0x6d2b79f5)>>>0;
+      t=Math.imul(t^(t>>>15),t|1);
+      t^=t+Math.imul(t^(t>>>7),t|61);
+      return ((t^(t>>>14))>>>0)/4294967296;
+    };
+    const styles=bots.map(()=>({}));
+    // Randomize a low-to-high spread independently on every axis. Even with
+    // three opponents the mixes differ, without tying a trait to an avatar.
+    for(const trait of ['risk','attack','bluff','combo','leader']){
+      shuffle(styles,roll).forEach((style,i)=>{
+        style[trait]=2*(i+roll())/styles.length-1;
+      });
+    }
+    bots.forEach((p,i)=>playStyles.set(p,Object.freeze(styles[i])));
+  }
   function settings(options){
     const rules={};
     for(const key of ['blind','exchange','carry','overtime','joker'])rules[key]=options[key]===true;
@@ -70,6 +95,16 @@
       if(!rules.combo)throw Error('Chain needs combo');
       rules.chain=rules.blind=true;
       if(options.lightChain===true)rules.lightChain=true;
+      if(options.strongChain===true)rules.strongChain=true;
+      if(rules.gauge){
+        if(options.traps===true){
+          const cost=options.trapCost??2;
+          if(![2,3].includes(cost))throw Error('Invalid trap cost');
+          rules.traps=true;
+          rules.trapCost=cost;
+          if(options.trapRewards===true)rules.trapRewards=true;
+        }
+      }
     }
     if(rules.combo&&options.comboMax!=null){
       if(!Number.isInteger(options.comboMax)||options.comboMax<1||options.comboMax>4)throw Error('Invalid combo limit');
@@ -109,9 +144,13 @@
     const state={n,level,round:0,turn:0,lead:0,phase:'start',draw:shuffle(deck,rng),history:[],
       options:rules,locked:null,duel:null,discards:[],special,
       players:Array.from({length:n},(_,seat)=>({seat,caught:[0,0],total:0,gauge:0,
+        ...(rules.trapRewards?{relief:[0,0]}:{}),
         ...(rules.reroute?{rerouteUsed:false}:{}),
         hero:rules.powers?(seat===0?rules.hero:heroSeats[seat]):'',
         perks:seat===0&&rules.perks?rules.perks:[]})),queue:[],position:0};
+    if(n===4&&rules.refill&&!rules.powers&&!rules.special&&typeof options.styleSeed==='string'&&options.styleSeed){
+      assignStyles(state,options.styleSeed);
+    }
     startRound(state,rng);
     return state;
   }
@@ -174,6 +213,59 @@
   }
   function canPower(g,seat=0){
     return !!g.options.gauge&&g.phase==='bet'&&g.players[seat]?.gauge===capacity(g,seat);
+  }
+  function chainBonus(g,chain){
+    return !g.options.strongChain?2:chain.kind==='triple'?4:5;
+  }
+  // The snapshot at the start of the destination turn determines the bonus.
+  // A placement estimate is never used to settle a card.
+  function trapBonus(count){return Math.min(9,1+count)}
+  // Gameplay and impact feedback must agree. Remove one charge, replay only
+  // that pot, and preserve all other effects, actually played cards and order.
+  function attackDeltas(g,h,a){
+    const pot=a.pot,changes=[];
+    if(!h.charges?.[pot]||h.charges[pot]<a.value)return changes;
+    let sum=h.sums[pot],count=h.counts[pot],bonus=h.charges[pot]-a.value;
+    for(const e of h.events){
+      if(e.pot!==pot)continue;
+      sum=nextSum(g,sum,e.card,{...e,bonus});
+      bonus=0;
+      count+=size(e);
+      const without=sum>=e.limit?count:0;
+      if(without)sum=count=0;
+      const delta=e.penalty-without;
+      if(delta)changes.push({target:e.seat,delta,actual:e.penalty,without});
+    }
+    return changes;
+  }
+  // One automatic reward per active trap. Resolve after all bids (including
+  // brake use and catches), before the end-of-match hand tax. Never erase
+  // captured cards or change the score shown for an earlier round.
+  function settleTraps(g,h){
+    h.trapRewards=[];
+    for(const trap of h.traps){
+      const {seat,pot}=trap,p=g.players[seat];
+      if(!h.events.some(e=>e.pot===pot)){
+        const before=p.gauge;
+        charge(g,p,1);
+        h.trapRewards.push({seat,pot,kind:'refund',amount:p.gauge-before});
+      }else if(attackDeltas(g,h,trap).some(e=>e.target!==seat&&e.delta>0)){
+        const amount=Math.min(1,p.total);
+        p.total-=amount;
+        p.relief[g.round-1]+=amount;
+        h.trapRewards.push({seat,pot,kind:'hit',amount});
+      }
+    }
+  }
+  function canAttack(g,seat,kind){
+    return kind==='trap'&&!!g.options.traps&&!g.locked&&g.phase==='bet'&&
+      g.players[seat]?.gauge>=g.options.trapCost&&!(g.round===2&&g.turn===4);
+  }
+  function validateAttack(g,b){
+    const a=b.attack;
+    if(a==null)return null;
+    if(!canAttack(g,b.seat,a.kind)||![0,1,2].includes(a.pot)||b.power)throw Error('Invalid trap');
+    return Object.freeze({seat:b.seat,kind:'trap',pot:a.pot,value:trapBonus(g.pots[a.pot].cards.length)});
   }
   function canWait(g,bid=0){
     const seat=typeof bid==='number'?bid:bid?.seat;
@@ -402,7 +494,9 @@
     }
     return {seat,n:g.n,turn:g.turn,round:g.round,phase:g.phase,lead:g.lead,level:g.level,own,
       ...(g.caps?{caps:g.caps.slice()}:{}),
-      ...(g.options.chain?{shown,carried:g.carried.slice(),charges:g.charges.slice()}:{}),
+      ...(g.options.chain?{shown,carried:g.carried.slice(),charges:g.charges.slice(),
+        ...(g.traps?{traps:g.traps.slice(),attacks:g.attacks.slice()}:{}),
+      }:{}),
       options:g.options,locked:g.locked,special:g.special,chaosLimit:g.chaosLimit,
       players:g.players.map(({seat,hero,perks,gauge,total,comboUsed,combos,rerouteUsed})=>({
         seat,hero,perks,gauge,total,...(g.options.reroute?{rerouteUsed}:{}),
@@ -444,6 +538,48 @@
   }
   // Sample secret opponent bids without ever reading their real cards.
   function decide(view,rng=Math.random){
+    const style=playStyles.get(view.own);
+    const chosen=chooseCard(view,rng,style);
+    if(!canAttack(view,view.seat,'trap'))return chosen;
+    const {seat,players,chips,turn,pots}=view;
+    const leader=Math.min(...players.filter(p=>p.seat!==seat).map(p=>p.total));
+    const room=p=>limit(view,p)-pots[p].sum-view.charges[p];
+    const danger=room(chosen.pot)-playValue(chosen,view);
+    const refresh=turn===4;
+    // Preserve a full brake in immediate danger. Compare exposed opponents'
+    // unspent chips and avoid trapping the last colour we must play ourselves.
+    if(canPower(view,seat)&&danger<=0&&danger>=-2&&chosen.card.value>0)return chosen;
+    let best=null,threshold=.69+(danger<=3?.30:0)+(view.level===0?.18:0);
+    if(style)threshold-=.36*style.attack;
+    for(let i=0;i<3;i++){
+      const space=room(i)-(chosen.chain?.pots.includes(i)?chainBonus(view,chosen.chain):0);
+      const mine=chosen.pot===i;
+      const remaining=space-(mine?playValue(chosen,view):0);
+      const sizeNext=remaining<=0?0:pots[i].count+(mine?size(chosen):0);
+      const value=trapBonus(sizeNext);
+      const ownNext=!refresh&&chips[seat].some(c=>c!==chosen.chip&&c===i);
+      let pressure=0;
+      for(const p of players){
+        if(p.seat===seat)continue;
+        const left=chips[p.seat];
+        const color=left.includes(i),wild=left.includes(3);
+        if(!refresh&&!color&&!wild)continue;
+        const likely=refresh?.29:color?1/left.length:wild?.48/left.length:0;
+        const weight=p.total===leader?1.45+(style?.leader||0)*.40:1/(1+.1*(p.total-leader));
+        pressure+=likely*weight;
+      }
+      if(!pressure)continue;
+      const distance=refresh?(view.options.bases||limits)[i]:Math.max(1,remaining-2);
+      const fit=distance===1?.38:distance<=value?.74:distance<=value+7?1:distance<=value+11?.72:.18;
+      const exposure=ownNext?(turn===3?.75:.24):0;
+      const score=pressure*(.54+.17*value)*fit-exposure+rng()*.14;
+      if(score>threshold){threshold=score;best={kind:'trap',pot:i}}
+    }
+    if(!best)return chosen;
+    const bid={...chosen,attack:best};delete bid.power;
+    return bid;
+  }
+  function chooseCard(view,rng,style){
     const {level,own,pots,n,seat,lead,chips,unseen,locked}=view;
     const options=choicesFor(view,own);
     if(options.length===1)return options[0];
@@ -452,7 +588,15 @@
     const instant=m=>nextSum(view,pots[m.pot].sum,m.card,m)+(charges?.[m.pot]||0)>=caps[m.pot]?pots[m.pot].count+size(m):0;
     if(level===0){
       const safe=options.filter(m=>!instant(m));
-      return pick(safe.length&&rng()<.76?safe:options,rng);
+      if(!style)return pick(safe.length&&rng()<.76?safe:options,rng);
+      // Easy still only checks immediate overflow, with no hidden-card trials.
+      const pool=safe.length&&rng()<.76-.13*style.risk?safe:options;
+      const weights=pool.map(m=>Math.max(.2,1+(m.second ? .48*style.combo : 0)
+        +(m.chain ? .25*style.attack : 0)+(m.fake||m.reroute||m.wait ? .6*style.bluff : 0)
+        -(m.power ? .35*style.attack : 0)));
+      let point=rng()*weights.reduce((a,b)=>a+b,0);
+      for(let i=0;i<pool.length;i++)if((point-=weights[i])<=0)return pool[i];
+      return pool.at(-1);
     }
     const trials=level===2?100:32;
     const risk=options.map(()=>0);
@@ -510,7 +654,7 @@
           if(!first){
             // Only a fresh +2 could survive an empty pot. A remaining colour
             // chip can force its owner (including us) into that pot next turn.
-            if(view.turn<4&&caps[pot]-pots[pot].sum<=2){
+            if(view.turn<4&&caps[pot]-pots[pot].sum<=chainBonus(view,{kind:"twoPair"})){
               const exposed=chips.filter(list=>list.includes(pot)).length;
               const mine=Number(chips[seat].includes(pot));
               attackValues[pot]=(exposed-2*mine)*.08*(pots[pot].count+1);
@@ -518,15 +662,18 @@
             continue;
           }
           const after=nextSum(view,pots[pot].sum,first.card,first)+charges[pot];
-          if(after<caps[pot]&&after+2>=caps[pot]){
-            const multiplier=view.players[first.seat].total===leadScore ? .36 : .20;
-            attackValues[pot]=multiplier*(pots[pot].count+size(first));
+          if(after<caps[pot]&&after+chainBonus(view,{kind:"twoPair"})>=caps[pot]){
+            const multiplier=view.players[first.seat].total===leadScore ? .36+.12*(style?.leader||0) : .20;
+            attackValues[pot]=[multiplier*(pots[pot].count+size(first)),caps[pot]-after];
           }
         }
       }
       options.forEach((m,k)=>{
         let {sum,count}=pots[m.pot];
-        if(m.chain&&attackValues)for(const i of m.chain.pots)risk[k]-=attackValues[i];
+        if(m.chain&&attackValues)for(const i of m.chain.pots){
+          const a=attackValues[i];
+          risk[k]-=Array.isArray(a)?(a[1]<=chainBonus(view,m.chain)?a[0]:0):a;
+        }
         let bonus=charges?.[m.pot]||0;
         let follower;
         for(const b of opponents){
@@ -545,19 +692,17 @@
           const beforeCost=nextSum(view,sum,follower.card,follower)+bonus>=cap?count+size(follower):0;
           const afterCost=nextSum(view,bust?0:after,follower.card,follower)>=cap?(bust?0:count+size(m))+size(follower):0;
           const attack=race&&isLeader?(level===2 ? .24 : .12):m.second?(isLeader ? .125 : .08):0;
-          risk[k]-=(afterCost-beforeCost)*attack;
+          risk[k]-=(afterCost-beforeCost)*attack*(style&&isLeader?1+.55*style.leader:1);
         }
       });
     }
-    // Keep a flexible chip in reserve. Vary each seat's preference for
-    // spending a restrictive colour while its pot is still nearly empty.
-    // Cat plays high, ghost avoids risk, frog spends rainbow chips,
-    // octopus plans more consistently and bat pushes pots near their limit.
-    const reserve = (seat===3 ? .05 : .31) + rng()*.25;
+    // The legacy policy is retained for deterministic tutorials and controls.
+    // Styles alter only the price of a legal choice, never its resolution.
+    const reserve = (style ? .22-.17*style.bluff : seat===3 ? .05 : .31) + rng()*.25;
     const early = view.turn===1 ? rng()*.095 : .065;
-    const riskWeight=seat===2 ? 1.4 : 1;
-    const highWeight=seat===1 ? .051 : .033;
-    const pressureWeight=seat===5 ? .17 : .065;
+    const riskWeight=style ? 1.13-.38*style.risk : seat===2 ? 1.4 : 1;
+    const highWeight=style ? .039+.015*style.risk : seat===1 ? .051 : .033;
+    const pressureWeight=style ? .065+.05*style.risk : seat===5 ? .17 : .065;
     const variation=(level===2 ? .16 : .60)*(seat===4 ? .5 : 1);
     let min=Infinity,best;
     options.forEach((m,k)=>{
@@ -579,24 +724,30 @@
         if(view.options.gauge&&!(view.round===2&&view.turn===4)&&(m.power||own.gauge<capacity(view,seat))&&
           comboKind(m.card,m.second)==='straight')comboCost-=.23;
       }
-      const cost=risk[k]/trials*riskWeight - m.card.value*highWeight - pressure + comboCost
+      const preference=style ? (m.second ? -.23*style.combo : 0)
+        + (m.chain ? -.13*style.attack : 0)
+        + (m.fake||m.reroute||m.wait ? -.23*style.bluff : 0)
+        + .65*energyCost*style.attack : 0;
+      const cost=risk[k]/trials*riskWeight - m.card.value*highWeight - pressure + comboCost + preference
         + (m.chip===3 ? reserve : early*(m.pot-1)) + energyCost + holdCost + routeCost + rng()*variation;
       if(cost<min){min=cost;best=m}
     });
     return best;
   }
-  const targetOf=({seat,chip,pot,card,second,chain,lightChain})=>Object.freeze(
-    chain?{seat,chip,pot,card,second,chain,...(lightChain?{lightChain:true}:{})}:{seat,chip,pot});
+  const targetOf=({seat,chip,pot,card,second,chain,lightChain,attack})=>Object.freeze({
+    seat,chip,pot,...(chain?{card,second,chain,...(lightChain?{lightChain:true}:{})}:{}),...(attack?{attack}:{})
+  });
   function publicTarget(g,b){
     const p=g.players[b?.seat];
     if(!p||!Number.isInteger(b.seat)||!legalTarget(p,b))throw Error('Invalid target');
-    if(!b.chain)return targetOf(b);
+    const attack=validateAttack(g,b);
+    if(!b.chain)return targetOf({...b,attack});
     if(!g.options.chain)throw Error('Chain disabled');
     const proof=chainOptions(p,b).find(c=>sameChain(c,b.chain));
     if(!proof)throw Error('Invalid chain');
     const card=p.hand.find(c=>c.id===b.card.id),second=p.hand.find(c=>c.id===b.second.id);
     Object.freeze(proof.proof);Object.freeze(proof.pots);
-    return targetOf(normalizeBid({...b,card,second,chain:Object.freeze(proof),lightChain:g.options.lightChain}));
+    return targetOf(normalizeBid({...b,attack,card,second,chain:Object.freeze(proof),lightChain:g.options.lightChain}));
   }
   function beginTurn(g,rng){
     if(g.options.chain){
@@ -604,6 +755,14 @@
       // pot must not extend the lifetime of an earlier, unspent reservation.
       g.carried=g.turn===1?[0,0,0]:g.history.at(-1).nextCharges.slice();
       g.charges=g.carried.slice();
+      if(g.options.traps){
+        // Traps have their own clock, including the transition from R1T4 to R2T1.
+        g.traps=(g.history.at(-1)?.attacks||[]).map(a=>Object.freeze({
+          ...a,value:trapBonus(g.pots[a.pot].cards.length)
+        }));
+        g.attacks=[];
+        for(const trap of g.traps)g.charges[trap.pot]+=trap.value;
+      }
     }
     // Seven refills per seat, including the turn immediately after the break.
     if(g.options.refill)for(const p of g.players){
@@ -633,8 +792,14 @@
     if(!g.options.blind||g.phase!=='bet'||g.locked)throw Error('Cannot lock chips');
     if(!Array.isArray(targets)||targets.length!==g.n||g.players.some((p,i)=>targets[i]?.seat!==p.seat))throw Error('Invalid target');
     g.locked=Object.freeze(targets.map(b=>publicTarget(g,b)));
-    if(g.options.chain)for(const t of g.locked)if(t.chain){
-      for(const i of t.chain.pots)g.charges[i]+=2;
+    // Validate all four targets before spending any gauge.
+    if(g.options.chain)for(const t of g.locked){
+      if(t.chain)for(const i of t.chain.pots)g.charges[i]+=chainBonus(g,t.chain);
+      if(t.attack){
+        const a=t.attack;
+        g.players[t.seat].gauge-=g.options.trapCost;
+        g.attacks.push(a);
+      }
     }
     g.sealed=[];
     return g.locked;
@@ -704,6 +869,7 @@
       const h=g.history.at(-1);
       h.carried=g.carried.slice();
       h.charges=g.charges.slice();
+      if(g.attacks){h.attacks=g.attacks.slice();h.traps=g.traps.slice()}
     }
     return g.queue;
   }
@@ -755,8 +921,15 @@
       if(g.options.chain){
         // Visited pots have already consumed every charge. On empty pots
         // only this turn's new reservations survive, up to the round break.
-        g.history.at(-1).nextCharges=g.charges.map((n,i)=>n&&g.turn<4?n-g.carried[i]:0);
+        const h=g.history.at(-1);
+        // Only fresh, unvisited chain bonuses can roll over. Stacked traps,
+        // old chain bonuses all expire even if nobody came.
+        h.nextCharges=[0,0,0];
+        if(g.turn<4)for(const e of h.events)if(e.chain){
+          for(const i of e.chain.pots)if(g.charges[i])h.nextCharges[i]+=chainBonus(g,e.chain);
+        }
         g.charges.fill(0);
+        if(g.options.trapRewards)settleTraps(g,h);
       }
     }
     return event;
@@ -816,7 +989,7 @@
     if(g.duel?.winner===seat)return 1;
     return 1+g.players.filter(p=>p.total<g.players[seat].total||p.seat===g.duel?.winner).length;
   }
-  const api={limits,deck,create,startRound,compare,moves,legal,reveal,resolveNext,advance,standings,perspective,decide,
+  const api={assignStyles,trapBonus,attackDeltas,chainBonus,canAttack,limits,deck,create,startRound,compare,moves,legal,reveal,resolveNext,advance,standings,perspective,decide,
     nextSum,playValue,exchange,lock,rank,rainbowSave,traits,perks,heroes,limit,nextLimits,preview,priority,
     capacity,handFees,canPower,canWait,canFake,canReroute,isReroute,lockAll,revealAll,choicesFor,comboKind,normalizeBid,chainOptions,
     publicTarget,canonical};
