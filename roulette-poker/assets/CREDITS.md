@@ -1,4 +1,14 @@
-# 룰렛 포커 · 별빛 수성전 에셋
+# 룰렛 포커 · 수정의 숲 v0.9
+
+| 경로 | 원작자 · 출처 | 적용 범위 및 변경 |
+|---|---|---|
+| grove/units.png, heroes.png, sword.png, mana.png | 0x72 · [Dungeon Tileset II v1.7](https://0x72.itch.io/dungeontileset-ii) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | 적의 이동과 대기, 영웅의 4프레임 대기, 무기와 물약. 캐릭터와 장비를 직업별로 조합하고 표시용 외곽선을 더했다. |
+| grove/field.png | Jestan · [Classic RPG Tileset](https://jestan.itch.io/classic-rpg) · [동봉 허가문](grove/jestan.txt) · [OpenGameArt](https://opengameart.org/content/classic-rpg-tileset) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 16px 숲과 지면 타일을 골라 사방에서 중앙으로 이어지는 지도로 배치하고 색을 조정했다. |
+| grove/crystal.png | Counterplay Games · [OpenDuelyst](https://github.com/open-duelyst/duelyst) · [CC0](quest/license/units.txt) | neutral_monstercrystalwisp의 대기 프레임 발췌 |
+| grove/Galmuri11*.woff2 | 이민서(Quiple) · [갈무리](https://github.com/quiple/galmuri) 2.40.3 · [SIL OFL 1.1](grove/OFL.md) | Galmuri11 보통과 굵게 |
+| quest/fx, cards, ui | 아래 목록의 Studio Deimos, Skulitom, Kenney | 검격, 화염, 명중, 냉기, 번개와 카드 앞면, 메뉴 아이콘을 재사용했다. |
+
+## 별빛 수성전 v0.8
 
 새 전투의 캐릭터, 배경과 효과는 원본 파일에 포함된 사용 조건을 확인해 사용했다. 아래의 공개 자료는 수정 및 배포가 허용된다. 원본 저작자에게 감사드린다.
 

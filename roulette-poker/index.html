@@ -2,64 +2,67 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#151328">
-  <meta name="description" content="웨이브마다 받은 마나로 룰렛을 돌리고 포커 족보에 따라 용병을 소환하세요. 흑룡과 적 무리로부터 별빛 성을 지키는 실시간 디펜스.">
-  <title>룰렛 포커 · 별빛 수성전</title>
-  <link rel="icon" href="assets/quest/idle/gem.png">
-  <link rel="preload" href="assets/ui/Jua-Regular.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="assets/quest/scenes/dusk.png" as="image">
-  <link rel="stylesheet" href="quest.css?v=071">
-  <link rel="stylesheet" href="siege.css?v=080">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
+  <meta name="description" content="룰렛으로 영웅을 뽑고 자유롭게 배치하세요. 다섯 번의 침공에서 숲의 수정을 지키는 포커 디펜스.">
+  <title>룰렛 포커 · 수정의 숲</title>
+  <link rel="icon" href="assets/grove/crystal.png">
+  <link rel="preload" href="assets/grove/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/grove/field.png" as="image">
+  <link rel="stylesheet" href="grove.css?v=090">
 </head>
 <body>
-  <main id="shell">
-    <div id="game">
-      <header>
-        <h1><img class="gem" src="assets/quest/idle/gem.png" alt="">룰렛 포커</h1>
-        <div id="where"><b id="wave">WAVE 01 / 05</b><i>◆</i><span id="whereName">성문 방어</span></div>
-        <nav aria-label="게임 조작">
-          <button id="collection">도감 0/20</button>
-          <button id="pause" aria-label="일시정지" title="일시정지 (P)">Ⅱ</button>
-          <button id="sound" title="소리" aria-pressed="false"><img src="assets/ui/audioOff.png" alt="소리"></button>
-          <button id="help" title="게임 방법"><img src="assets/ui/question.png" alt="게임 방법"></button>
-          <button id="reset" title="처음부터"><img src="assets/ui/return.png" alt="처음부터"></button>
-        </nav>
-      </header>
-      <section id="scene" aria-label="전장">
-        <div id="vista"></div><div id="bridge"></div>
-        <img id="fort" alt="별빛 성" src="assets/quest/scenes/fort.png">
-        <canvas id="field" aria-label="전장. 적을 눌러 포격하거나 방향키로 조준 후 F로 포격하세요."></canvas>
-        <div id="mana"></div>
-        <div id="wall"><span id="life"></span><i></i></div>
-        <div id="support"></div>
-      </section>
-      <section id="action" aria-label="룰렛과 손패">
-        <div id="rotor">
-          <svg id="wheel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" aria-hidden="true"></svg>
-          <div id="spokes"></div><div id="tip">▼</div>
-          <button id="spin" aria-label="돌리기">
-            <img class="gem" src="assets/quest/idle/gem.png" alt="">
-            <span>돌리기</span><small>마나 1 소모</small>
-          </button>
-        </div>
-        <div id="handArea">
-          <div class="title"><i></i><h2 id="grade">첫 용병 소환</h2><i></i></div>
-          <div id="cards" aria-label="이번 손패"></div>
-          <div id="story" role="status"></div>
-          <div id="party" aria-label="용병 부대"></div>
-        </div>
-      </section>
-    </div>
-  </main>
+  <main id="shell"><div id="game">
+    <header>
+      <h1><img src="assets/grove/sword.png" alt="">룰렛 포커</h1>
+      <button id="collection">도감</button>
+      <div id="wave"></div><div id="phase"></div>
+      <div id="vital"><img src="assets/grove/crystal.png" alt="수정"><b>수정</b><span><i></i></span><strong id="life"></strong></div>
+      <nav aria-label="게임 메뉴">
+        <button id="pause" title="일시정지 / 메뉴" aria-label="일시정지 / 메뉴"><img src="assets/ui/pause.png" alt=""></button>
+        <button id="sound" title="소리" aria-pressed="false"><img src="assets/ui/audioOff.png" alt="소리"></button>
+        <button id="help" title="게임 방법"><img src="assets/ui/question.png" alt="게임 방법"></button>
+        <button id="reset" title="처음부터"><img src="assets/ui/return.png" alt="처음부터"></button>
+      </nav>
+    </header>
+    <section id="table" aria-label="포커 룰렛">
+      <div id="rotor">
+        <svg id="wheel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" aria-hidden="true"></svg>
+        <div id="tip">▼</div>
+        <div id="mana"><img src="assets/grove/mana.png" alt=""><b></b></div>
+        <button id="spin" class="gold">돌리기</button>
+        <small id="cost"></small>
+      </div>
+      <div id="handArea">
+        <div class="between"><h2 id="grade">이번 손패</h2><button id="odds" title="족보별 소환 확률"></button></div>
+        <div id="cards" aria-label="이번 손패"></div>
+        <div id="story" role="status"></div>
+        <button id="legend" aria-label="영웅 등급과 소환 확률"></button>
+      </div>
+    </section>
+    <section id="arena" aria-label="네 갈래 길과 수비대">
+      <div id="map">
+        <div id="altar"><div></div><img src="assets/grove/crystal.png" alt="숲의 수정"></div>
+        <canvas id="field" aria-label="적을 눌러 조준과 포격"></canvas>
+        <div id="forecast"></div><div id="range"></div><div id="posts"></div>
+      </div>
+    </section>
+    <section id="orders" aria-label="부대 지휘">
+      <div id="notice"><b id="benchCount"></b><span id="hint" role="status"></span></div>
+      <div id="bench" aria-label="영웅 대기석"></div>
+      <div id="commands">
+        <button id="auto">추천 배치</button>
+        <button id="begin" class="gold">웨이브 시작 ▶</button>
+      </div>
+    </section>
+  </div></main>
   <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
   <noscript>이 게임은 JavaScript가 필요합니다.</noscript>
-  <script src="assets/quest/sprites.js?v=070"></script>
   <script src="quest.js?v=070"></script>
   <script src="quest-sound.js?v=070"></script>
-  <script src="assets/quest/company.js?v=080"></script>
   <script src="siege.js?v=080"></script>
-  <script src="siege-stage.js?v=080"></script>
-  <script src="siege-ui.js?v=080"></script>
+  <script src="keep.js?v=090"></script>
+  <script src="cross-stage.js?v=090"></script>
+  <script src="grove.js?v=090"></script>
 </body>
 </html>
