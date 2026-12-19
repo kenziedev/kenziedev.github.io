@@ -1,4 +1,21 @@
-# 원정대 에셋 출처
+# 룰렛 포커 · 별빛 원정 에셋
+
+새 전투의 캐릭터, 배경과 효과는 원본 파일에 포함된 사용 조건을 확인해 사용했다. 아래의 공개 자료는 수정 및 배포가 허용된다. 원본 저작자에게 감사드린다.
+
+| 경로 | 출처 | 사용한 범위와 라이선스 |
+|---|---|---|
+| quest/units, quest/idle의 네 영웅 | Counterplay Games · [OpenDuelyst 공개 원화](https://github.com/open-duelyst/duelyst/tree/df697549cad25dae6f7a2a863989e2e380841a5b/app/resources/units) | [CC0 1.0](quest/license/units.txt). 스프라이트 시트와 프레임 좌표, 대기 프레임 발췌와 좌우 반전 |
+| quest/fx의 frost, circle 이외 13개 | Studio Deimos · [PVFX Foundry](https://nerijs.itch.io/pvfx-foundry) | [CC0 적용 범위](quest/license/effects.txt)에 해당하는 lit/grid 스프라이트 시트와 manifest의 프레임 좌표 |
+| quest/fx/frost | Skulitom · [Sword Slash Pixel FX](https://skulitom.itch.io/sword-slash-pixel-fx) | [CC0](quest/license/frost.txt) v2 frost arc |
+| quest/fx/circle, quest/idle/circle | Khurdbeen · [Spellspark VFX Free](https://khurdbeen.itch.io/spellspark-free) | [CC0](quest/license/circle.txt) magic circle |
+| quest/scenes/dusk | Luis Zuno (@ansimuz) · [Mountain Dusk](https://ansimuz.itch.io/mountain-dusk-parallax-background) | [CC0](quest/license/dusk.txt) 하늘과 산, 나무 레이어 조합 및 가장자리 연장 |
+| quest/scenes/stone과 night | Luis Zuno (@ansimuz) · [Fort of Illusion](https://opengameart.org/content/fort-of-illusion) | [사용 허가](quest/license/keep.txt) 성채 전경과 석재 타일의 반복 배치 |
+| quest/scenes/forest | Luis Zuno (@ansimuz) · [Forest of Illusion](https://ansimuz.itch.io/sunnyland-forest-of-illusion) | [사용 허가](quest/license/forest.txt) 숲 배경 |
+| quest/idle/gem과 back | Sunny Land의 보석과 Kenney Playing Cards Pack의 카드 뒷면 | 아래 원정대 목록의 원본에서 첫 프레임과 카드 영역을 발췌해 정수 배율 확대 |
+
+`quest/sprites.js`에 캐릭터별 원본 파일명과 좌표가 들어 있다. 스프라이트 애니메이션은 게임에서 프레임을 선택해 재생한다. 효과음은 `quest-sound.js`가 Web Audio로 직접 합성한다. 카드 앞면과 메뉴 아이콘, Jua 글꼴은 기존 원정대 팩을 사용한다.
+
+## 원정대 에셋 출처
 
 글꼴을 제외한 그래픽은 원본 배포처가 공개한 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 또는 퍼블릭 도메인 자료다. 원본 PNG를 그대로 보관하고, 표시 크기와 배치, 프레임 전환은 화면에서 처리한다. 음악은 포함하지 않는다.
 

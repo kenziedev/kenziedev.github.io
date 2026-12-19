@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151b34">
+  <meta name="description" content="52장 룰렛에서 카드를 뽑아 동료를 소환하세요. 한 칸 밀어 포커 족보를 완성하고 두 지역을 돌파하는 원정대 게임.">
+  <title>룰렛 포커 · 원정대</title>
+  <link rel="icon" href="assets/world/player-idle-3.png">
+  <link rel="preload" href="assets/ui/Jua-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="demo.css?v=06">
+</head>
+<body>
+  <header>
+    <h1><img src="assets/world/player-idle-3.png" alt="">룰렛 포커</h1>
+    <nav id="tools" aria-label="게임 메뉴"></nav>
+  </header>
+  <main>
+    <section id="arena" aria-label="전장"></section>
+    <div class="play">
+      <section id="rotor" aria-label="카드 덱과 배치">
+        <svg id="wheel" viewBox="0 0 600 600" role="group" aria-label="52장과 빈칸 하나"></svg>
+        <div id="hub"></div>
+      </section>
+      <section class="side" aria-label="원정대">
+        <div id="hand"></div>
+        <div id="actions"></div>
+      </section>
+    </div>
+  </main>
+  <footer id="links"></footer>
+  <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+  <script src="core.js?v=06"></script>
+  <script src="battle.js?v=06"></script>
+  <script src="demo.js?v=06"></script>
+  <script src="field.js?v=06"></script>
+  <script src="roulette.js?v=06"></script>
+  <script src="demo-ui.js?v=07"></script>
+</body>
+</html>

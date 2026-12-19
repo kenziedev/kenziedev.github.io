@@ -157,7 +157,7 @@
     $('links').innerHTML=sample?btn('leave','연습 종료'):
       btn('settings',modeName[mode]+' 전술','',busy||editing||s.phase!=='bet'?'disabled':'')+
       btn('practice','밀기 연습','',busy?'disabled':'')+btn('log','전투 기록','',busy?'disabled':'')+
-      '<a href="classic.html">클래식</a>';
+      '<a href="index.html">별빛 원정</a><a href="classic.html">클래식</a>';
   }
 
   function show(title,body,cls=''){
