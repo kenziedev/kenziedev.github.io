@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마지막 공을 밀까? · 룰렛 포커</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0a1a19;--paper:#f8f2df;--muted:#b6c8be;--brass:#f4cb80;--line:#ffffff29;--mint:#97ecd1}
+body{margin:0;color:var(--paper);background:radial-gradient(ellipse at 24% 32%,#123831,transparent 65%),var(--bg);min-height:100vh;font:16px/1.55 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:auto;padding:clamp(20px,4vw,48px) 24px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding-bottom:16px;border-bottom:1px solid var(--line);font-size:14px;letter-spacing:.03em}
+header b{color:var(--brass)}a{color:var(--muted);text-underline-offset:5px}
+h1{font:700 clamp(30px,4.3vw,46px)/1.2 "AppleMyungjo",serif;margin:30px 0 10px;letter-spacing:-.055em}
+p{margin:0;color:var(--muted)}
+.board{display:grid;grid-template-columns:1.12fr 1fr;overflow:hidden;margin-top:26px;border:1px solid #e3cc923d;border-radius:20px;box-shadow:0 16px 60px #0002}
+.felt{background:radial-gradient(ellipse at 45% 53%,#186255,#104638 65%,#0b342e);text-align:center;display:flex;flex-direction:column;justify-content:center;padding:24px 12px}
+.small{font-size:13px;color:var(--muted)}
+.felt .small{color:#c0dfd4}
+#arc{width:100%;height:auto;display:block;margin:0 auto 8px}
+#hand{display:flex;justify-content:center;gap:clamp(4px,1vw,10px);margin:12px 0 18px}
+.card{color:#182923;border-radius:7px;background:linear-gradient(120deg,#fffcf2,#ede7d4);width:15%;max-width:68px;aspect-ratio:.727;box-shadow:0 4px 0 #0003,0 7px 15px #041d1c50;display:grid;align-content:center;font:700 clamp(22px,3vw,31px)/1.02 Georgia,serif}
+.card.red{color:#ad3540}.card span{font-size:1.1em}.card:last-child{outline:2px solid var(--brass);outline-offset:3px;margin-left:6px}
+#result{font-size:21px;font-weight:750}#math{font-size:15px;color:#fff1d5;margin-top:4px}
+.controls{background:#102523;padding:26px}
+.row{font-size:15px;font-weight:650}
+button{color:inherit;font:inherit;cursor:pointer;border:1px solid transparent;background:none;border-radius:8px;padding:10px}
+button:hover{background:#ffffff12}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.switch{background:#081916;padding:4px;display:flex;gap:3px;border-radius:10px;margin:10px 0 20px}
+.switch button{flex:1;font-size:15px;color:#c4d1c7;font-weight:600;padding:8px 2px}
+.switch button[aria-pressed=true]{background:#f4cb80;color:#302512}
+output{color:var(--brass);font-size:20px}
+input{width:100%;margin:9px 0 3px;accent-color:var(--brass);cursor:pointer}
+.pots{display:flex;justify-content:space-between;margin-bottom:18px}
+.pots button{font-size:14px;color:var(--muted);padding:4px 10px;border:1px solid var(--line)}
+.pots button[aria-pressed=true]{border-color:var(--brass);color:var(--brass)}
+.choices{display:grid;gap:6px;margin-top:10px}
+.choices button{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);text-align:left;font-size:15px;gap:3px}
+.choices button[aria-pressed=true]{background:#1c453d;border-color:var(--mint)}
+.choices b{color:var(--mint);font-size:18px}.choices span{font-size:13px;color:#c4d9d2}
+.note{margin-top:18px;border-left:3px solid var(--brass);padding:3px 0 3px 16px;font-size:15px}
+.note strong{color:var(--brass);font-weight:650}.note p{margin-top:4px}
+footer{font-size:13px;color:var(--muted);margin-top:22px;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap}
+@media(max-width:760px){main{padding:18px 14px}.board{display:block;margin-top:18px}.felt{padding:16px 10px}#arc{max-width:420px}.controls{padding:18px}h1{margin-top:20px}body{font-size:15px}.card{max-width:58px}#hand{margin-bottom:12px}.switch{margin-bottom:10px}.pots{margin-bottom:12px}}
+</style>
+<main>
+<header><b>♠ &nbsp; 룰렛 포커</b><span>기획 실험 &nbsp; / &nbsp; 5번째 공</span></header>
+<h1>마지막 공을 밀까?</h1>
+<p>숫자 8에 5칩을 걸었고 공은 8♥에 멈췄습니다. 판을 시작하기 전에 두 칸을 바꿨다면, 지금 어떤 패를 만들 수 있을까요?</p>
+<section class="board" aria-label="마지막 공 비교">
+  <div class="felt">
+    <div class="small">하트 구역 일부 &nbsp; · &nbsp; 흰 공은 처음 멈춘 칸</div>
+    <svg id="arc" viewBox="0 0 500 169" role="img"></svg>
+    <div class="small">내 패 네 장 &nbsp; + &nbsp; 선택한 한 장</div>
+    <div id="hand"></div>
+    <div aria-live="polite"><div id="result"></div><div id="math"></div></div>
+  </div>
+  <div class="controls">
+    <div class="row">시작할 때의 휠</div>
+    <div class="switch" role="group" aria-label="판 시작 전 배치">
+      <button data-swap="0">기본 배치</button><button data-swap="1">9♥ ↔ 10♥ 교환</button>
+    </div>
+    <div class="row"><label for="pot">마지막 공 직전 팟</label><output id="amount" for="pot"></output></div>
+    <input type="range" min="5" max="35" step="1" value="35" id="pot">
+    <div class="pots" role="group" aria-label="팟 바로 설정">
+      <button data-pot="5">5칩</button><button data-pot="19">19칩</button><button data-pot="20">20칩</button><button data-pot="35">35칩</button>
+    </div>
+    <div class="row">공을 놓을 곳 <span class="small">마지막 베팅 전보다 늘어난 칩</span></div>
+    <div class="choices" role="group" aria-label="공을 놓을 곳">
+      <button data-dir="-1"></button><button data-dir="0"></button><button data-dir="1"></button>
+    </div>
+  </div>
+</section>
+<aside class="note"><strong id="why"></strong><p id="tip"></p></aside>
+<footer><span>골목 테이블 · 전장과 특성을 제외한 배치 실험</span><a href="../index.html">전장 데모에서 직접 교환하기 ↗</a><a href="../classic.html">클래식 ↗</a></footer>
+</main>
+<script src="../core.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const label = p => Core.RANKS[p.rank] + Core.SUITS[p.suit].sym;
+const slot = (w, name) => w.findIndex(p => p.kind === 'card' && label(p) === name);
+const cfg = Core.newConfig(), table = Core.TABLES[0];
+const bets = [{type:'rank', key:Core.RANKS.indexOf('8'), stake:5}];
+let swap = true, dir = 1;
+
+// 중심각은 전체 휠 37칸과 같다. 공은 원래 위치에, 금색 테두리는 고른 위치에 둔다.
+function draw(w, closed, landed, selected) {
+  const step = 360 / w.length, point = (a,r) => [250+r*Math.sin(a*Math.PI/180),443-r*Math.cos(a*Math.PI/180)];
+  const arc = (r,from,to) => 'M'+point(from,r)+' A'+r+' '+r+' 0 0 1 '+point(to,r);
+  const edge = 3.5 * step;
+  let html = '<defs><radialGradient id="marble" cx="35%" cy="25%" r="69%"><stop stop-color="white"/><stop offset=".56" stop-color="#f8efdc"/><stop offset="1" stop-color="#aa9985"/></radialGradient></defs>';
+  for (const r of [419,414,333,328]) html += '<path fill="none" stroke="#e9c57e" stroke-width="'+(r%2?2:1)+'" d="'+arc(r,-edge,edge)+'"/>';
+  const names = [];
+  for (let k=-3; k<=3; k++) {
+    const index=landed+k+1, p=w[index], a=k*step, lo=a-step*.47, hi=a+step*.47;
+    const active=index===selected, shut=closed.includes(index);
+    const fill=active?'#ffe3a6':shut?'#14332f':'#8a323b';
+    const ink=active?'#532326':shut?'#90aaa1':'#fff7e7';
+    const path=arc(410,lo,hi)+' L'+point(hi,337)+' A337 337 0 0 0 '+point(lo,337)+' Z';
+    names.push(label(p)+(shut?' 닫힘':'')+(active?' 선택':''));
+    html+='<path d="'+path+'" fill="'+fill+'" stroke="'+(active?'#fff4dc':'#b39565')+'" stroke-width="'+(active?3:1)+'"/>';
+    html+='<g transform="rotate('+a+' 250 443)" text-anchor="middle" fill="'+ink+'"><text x="250" y="79" font-family="Georgia,serif" font-weight="bold" font-size="24">'+label(p)+'</text>';
+    if(shut) html+='<text x="250" y="97" font-size="12">닫힘</text>';
+    if(index===landed) html+='<circle cx="250" cy="32" r="13" fill="#0005"/><circle cx="250" cy="29" r="12" fill="url(#marble)"/>';
+    if(active) html+='<path d="M250 119 l-7 10 h14Z" fill="#ffe3a6"/>';
+    html+='</g>';
+  }
+  $('arc').setAttribute('aria-label','휠 일부. '+names.join(', '));
+  $('arc').innerHTML=html;
+}
+function render(){
+  const w=Core.makeWheel(table.greens), pot=Number($('pot').value);
+  const a=slot(w,'9♥'), b=slot(w,'10♥');
+  if(swap) [w[a],w[b]]=[w[b],w[a]];
+  const closed=['8♠','9♣','J♥','Q♥'].map(name=>slot(w,name));
+  const items=closed.map(i=>Core.pocketItem(w[i]));
+  const start=slot(w,'8♥'), options=[];
+  $('amount').value=pot+'칩';
+  document.querySelectorAll('[data-swap]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.swap)===Number(swap)));
+  document.querySelectorAll('[data-pot]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.pot)===pot));
+  document.querySelectorAll('[data-dir]').forEach(btn=>{
+    const d=Number(btn.dataset.dir), dest=d===0?start:Core.neighbor(w,closed,start,d);
+    const res=Core.settle(cfg,table,w,closed,bets,dest,false);
+    const hand=items.concat(res.item), ev=Core.evaluate(hand,cfg.mults);
+    const net=(pot+res.profit)*ev.mult-res.lost;
+    const action=['← 왼쪽','그대로','오른쪽 →'][d+1];
+    btn.setAttribute('aria-pressed',d===dir);
+    btn.innerHTML='<div>'+action+' &nbsp; '+label(w[dest])+'<br><span>'+ev.name+' ×'+ev.mult+'</span></div><b>+'+net+'칩</b>';
+    options.push(net);
+    if(d!==dir) return;
+    draw(w,closed,start,dest);
+    $('hand').innerHTML=hand.map(p=>'<div class="card '+Core.SUITS[p.suit].color+'">'+Core.RANKS[p.rank]+'<span>'+Core.SUITS[p.suit].sym+'</span></div>').join('');
+    $('result').textContent=ev.name+'　+'+net+'칩';
+    $('math').textContent=(res.profit?'('+pot+' + '+res.profit+')':pot)+' × '+ev.mult+(res.lost?' − '+res.lost:'')+' = '+net;
+  });
+  const diff=options[2]-options[1];
+  $('why').textContent=swap
+    ? (diff>0?'10♥로 밀면 ':'8♥를 받으면 ')+Math.abs(diff)+'칩 더 얻습니다.'
+    : '기본 배치에서는 한 번 밀어도 10♥에 닿지 않습니다.';
+  $('tip').textContent=swap
+    ? '8♥를 받으면 숫자 적중으로 팟에 55칩이 더해집니다. 10♥로 밀면 건 5칩을 잃고 팟이 8배가 됩니다. 팟을 19칩과 20칩으로 바꿔 보세요.'
+    : '9♥와 10♥를 교환해 보세요. 10은 여전히 네 칸이지만, 8♥ 오른쪽에서 스트레이트를 완성할 수 있습니다.';
+}
+document.querySelectorAll('[data-swap]').forEach(btn=>btn.onclick=()=>{swap=!!Number(btn.dataset.swap);render()});
+document.querySelectorAll('[data-dir]').forEach(btn=>btn.onclick=()=>{dir=Number(btn.dataset.dir);render()});
+document.querySelectorAll('[data-pot]').forEach(btn=>btn.onclick=()=>{$('pot').value=btn.dataset.pot;render()});
+$('pot').oninput=render;
+render();
+</script>
+</html>

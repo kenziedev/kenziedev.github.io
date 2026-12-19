@@ -124,6 +124,7 @@ pwa:
       - "/srpg"
       - "/cal"
       - "/potrush"
+      - "/roulette-poker"
       # - "/example"  # URLs match `<SITE_URL>/example/*` will not be cached by the PWA
 
 paginate: 10

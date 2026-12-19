@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091917">
+  <title>룰렛 포커 · 카지노 습격</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <header class="mast">
+    <div class="bar">
+      <h1><svg aria-hidden="true" viewBox="0 0 61 54" width="53" height="50">
+        <g transform="rotate(-20 24 27)"><rect x="6" y="5" width="30" height="42" rx="4" fill="#efd59d" stroke="#100f13" stroke-width="2"/><text x="9" y="23" fill="#bd3235" font-size="20">♥</text></g>
+        <g transform="rotate(12 36 28)"><rect x="20" y="4" width="31" height="44" rx="4" fill="#fff3cc" stroke="#091b18" stroke-width="2"/><path d="M35 14C32 19 25 23 25 28a5.2 5.2 0 0 0 9 3l-2 7h7l-2-7a5.1 5.1 0 0 0 9-3c0-5-8-10-11-14" fill="#163632"/></g>
+        <path d="M50 0l2 6 7 2-7 2-2 6-2-6-6-2 6-2Z" fill="#ffda79"/></svg>
+        <span>룰렛 <b>포커</b></span>
+      </h1>
+      <nav id="route" aria-label="테이블 진행"></nav>
+      <div class="tools">
+        <button id="guide" data-act="guide">게임 방법</button>
+        <button id="fast" data-act="speed" title="스핀 속도"></button>
+        <button id="audio" data-act="audio" title="효과음"></button>
+        <button id="restart" data-act="restart" title="새 게임" aria-label="새 게임"></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="play" aria-label="룰렛과 휠 편집">
+      <div id="rotor">
+        <svg id="wheel" viewBox="0 0 600 600" role="group" aria-label="37칸 카드 룰렛"></svg>
+        <div id="hub"></div>
+      </div>
+      <div id="deck"></div>
+    </section>
+    <section class="side" aria-label="카지노 습격">
+      <div class="theatre">
+        <div id="hud"></div>
+        <div id="field"></div>
+        <div id="warning"></div>
+      </div>
+      <div id="hand"></div>
+      <div id="actions"></div>
+    </section>
+  </main>
+  <footer>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div class="footlinks"><button data-act="journal">전투 기록</button><i></i><button data-act="practice">밀기 연습</button><i></i><a href="classic.html">클래식</a></div>
+  </footer>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <script src="core.js"></script>
+  <script src="battle.js"></script>
+  <script src="demo.js"></script>
+  <script src="field.js"></script>
+  <script src="roulette.js"></script>
+  <script src="demo-ui.js"></script>
+</body>
+</html>
