@@ -46,7 +46,7 @@ footer{font-size:13px;color:var(--muted);margin-top:22px;padding-top:14px;border
 <main>
 <header><b>♠ &nbsp; 룰렛 포커</b><span>기획 실험 &nbsp; / &nbsp; 5번째 공</span></header>
 <h1>마지막 공을 밀까?</h1>
-<p>숫자 8에 5칩을 걸었고 공은 8♥에 멈췄습니다. 판을 시작하기 전에 두 칸을 바꿨다면, 지금 어떤 패를 만들 수 있을까요?</p>
+<p>숫자 8에 5칩을 걸었고 공은 8♥에 멈췄습니다. 밀기가 한 번 남았습니다. 판을 시작하기 전에 두 칸을 바꿨다면, 지금 어떤 패를 만들 수 있을까요?</p>
 <section class="board" aria-label="마지막 공 비교">
   <div class="felt">
     <div class="small">하트 구역 일부 &nbsp; · &nbsp; 흰 공은 처음 멈춘 칸</div>
@@ -62,9 +62,7 @@ footer{font-size:13px;color:var(--muted);margin-top:22px;padding-top:14px;border
     </div>
     <div class="row"><label for="pot">마지막 공 직전 팟</label><output id="amount" for="pot"></output></div>
     <input type="range" min="5" max="35" step="1" value="35" id="pot">
-    <div class="pots" role="group" aria-label="팟 바로 설정">
-      <button data-pot="5">5칩</button><button data-pot="19">19칩</button><button data-pot="20">20칩</button><button data-pot="35">35칩</button>
-    </div>
+    <div class="pots" id="presets" role="group" aria-label="팟 바로 설정"></div>
     <div class="row">공을 놓을 곳 <span class="small">마지막 베팅 전보다 늘어난 칩</span></div>
     <div class="choices" role="group" aria-label="공을 놓을 곳">
       <button data-dir="-1"></button><button data-dir="0"></button><button data-dir="1"></button>
@@ -72,9 +70,9 @@ footer{font-size:13px;color:var(--muted);margin-top:22px;padding-top:14px;border
   </div>
 </section>
 <aside class="note"><strong id="why"></strong><p id="tip"></p></aside>
-<footer><span>골목 테이블 · 전장과 특성을 제외한 배치 실험</span><a href="../index.html">전장 데모에서 직접 교환하기 ↗</a><a href="../classic.html">클래식 ↗</a></footer>
+<footer><span>골목 테이블 · 전장과 특성을 제외한 배치 실험</span><a href="../index.html">원정대 모드에서 직접 교환하기 ↗</a><a href="../classic.html">클래식 ↗</a></footer>
 </main>
-<script src="../core.js"></script>
+<script src="../core.js?v=06"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -82,9 +80,38 @@ const label = p => Core.RANKS[p.rank] + Core.SUITS[p.suit].sym;
 const slot = (w, name) => w.findIndex(p => p.kind === 'card' && label(p) === name);
 const cfg = Core.newConfig(), table = Core.TABLES[0];
 const bets = [{type:'rank', key:Core.RANKS.indexOf('8'), stake:5}];
+const mults = Core.tableMults(cfg, table);
 let swap = true, dir = 1;
 
-// 중심각은 전체 휠 37칸과 같다. 공은 원래 위치에, 금색 테두리는 고른 위치에 둔다.
+// 배치만 바꾸고 실제 정산과 족보 계산은 클래식과 같은 규칙을 쓴다.
+function position(swapped) {
+  const w=Core.makeWheel(table.greens);
+  const a=slot(w,'9♥'), b=slot(w,'10♥');
+  if(swapped) [w[a],w[b]]=[w[b],w[a]];
+  const closed=['8♠','9♣','J♥','Q♥'].map(name=>slot(w,name));
+  const items=closed.map(i=>Core.pocketItem(w[i]));
+  const start=slot(w,'8♥');
+  const choices = [-1,0,1].map(d=>{
+    const dest=d===0?start:Core.neighbor(w,closed,start,d);
+    const res=Core.settle(cfg,table,w,closed,bets,dest,false);
+    const hand=items.concat(res.item), ev=Core.evaluate(hand,mults);
+    const net=pot=>(pot+res.profit)*ev.mult-res.lost+res.refund;
+    return {dest,res,hand,ev,net};
+  });
+  return {w,closed,start,choices};
+}
+const layouts = [position(false), position(true)];
+const [,keep,push] = layouts[1].choices;
+// 교환 후 오른쪽으로 밀기가 처음 유리해지는 정수 팟과 그 직전 값을 제시한다.
+const threshold = Math.floor((keep.net(0)-push.net(0))/(push.ev.mult-keep.ev.mult))+1;
+const potMax = Math.max(Number($('pot').max),threshold+1);
+$('pot').min = table.seed;
+$('pot').max = potMax;
+$('pot').value = potMax;
+$('presets').innerHTML = [table.seed,threshold-1,threshold,potMax]
+  .map(pot=>'<button data-pot="'+pot+'">'+pot+'칩</button>').join('');
+
+// 중심각은 전체 휠과 같다. 공은 원래 위치에, 금색 테두리는 고른 위치에 둔다.
 function draw(w, closed, landed, selected) {
   const step = 360 / w.length, point = (a,r) => [250+r*Math.sin(a*Math.PI/180),443-r*Math.cos(a*Math.PI/180)];
   const arc = (r,from,to) => 'M'+point(from,r)+' A'+r+' '+r+' 0 0 1 '+point(to,r);
@@ -100,7 +127,7 @@ function draw(w, closed, landed, selected) {
     const path=arc(410,lo,hi)+' L'+point(hi,337)+' A337 337 0 0 0 '+point(lo,337)+' Z';
     names.push(label(p)+(shut?' 닫힘':'')+(active?' 선택':''));
     html+='<path d="'+path+'" fill="'+fill+'" stroke="'+(active?'#fff4dc':'#b39565')+'" stroke-width="'+(active?3:1)+'"/>';
-    html+='<g transform="rotate('+a+' 250 443)" text-anchor="middle" fill="'+ink+'"><text x="250" y="79" font-family="Georgia,serif" font-weight="bold" font-size="24">'+label(p)+'</text>';
+    html+='<g transform="rotate('+a+' 250 443)" text-anchor="middle" fill="'+ink+'"><text x="250" y="79" font-family="Georgia,serif" font-weight="bold" font-size="19">'+label(p)+'</text>';
     if(shut) html+='<text x="250" y="97" font-size="12">닫힘</text>';
     if(index===landed) html+='<circle cx="250" cy="32" r="13" fill="#0005"/><circle cx="250" cy="29" r="12" fill="url(#marble)"/>';
     if(active) html+='<path d="M250 119 l-7 10 h14Z" fill="#ffe3a6"/>';
@@ -110,36 +137,29 @@ function draw(w, closed, landed, selected) {
   $('arc').innerHTML=html;
 }
 function render(){
-  const w=Core.makeWheel(table.greens), pot=Number($('pot').value);
-  const a=slot(w,'9♥'), b=slot(w,'10♥');
-  if(swap) [w[a],w[b]]=[w[b],w[a]];
-  const closed=['8♠','9♣','J♥','Q♥'].map(name=>slot(w,name));
-  const items=closed.map(i=>Core.pocketItem(w[i]));
-  const start=slot(w,'8♥'), options=[];
+  const {w,closed,start,choices} = layouts[Number(swap)];
+  const pot=Number($('pot').value);
   $('amount').value=pot+'칩';
   document.querySelectorAll('[data-swap]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.swap)===Number(swap)));
   document.querySelectorAll('[data-pot]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.pot)===pot));
   document.querySelectorAll('[data-dir]').forEach(btn=>{
-    const d=Number(btn.dataset.dir), dest=d===0?start:Core.neighbor(w,closed,start,d);
-    const res=Core.settle(cfg,table,w,closed,bets,dest,false);
-    const hand=items.concat(res.item), ev=Core.evaluate(hand,cfg.mults);
-    const net=(pot+res.profit)*ev.mult-res.lost;
+    const d=Number(btn.dataset.dir), choice=choices[d+1];
+    const {dest,res,hand,ev}=choice, net=choice.net(pot);
     const action=['← 왼쪽','그대로','오른쪽 →'][d+1];
     btn.setAttribute('aria-pressed',d===dir);
     btn.innerHTML='<div>'+action+' &nbsp; '+label(w[dest])+'<br><span>'+ev.name+' ×'+ev.mult+'</span></div><b>+'+net+'칩</b>';
-    options.push(net);
     if(d!==dir) return;
     draw(w,closed,start,dest);
     $('hand').innerHTML=hand.map(p=>'<div class="card '+Core.SUITS[p.suit].color+'">'+Core.RANKS[p.rank]+'<span>'+Core.SUITS[p.suit].sym+'</span></div>').join('');
     $('result').textContent=ev.name+'　+'+net+'칩';
     $('math').textContent=(res.profit?'('+pot+' + '+res.profit+')':pot)+' × '+ev.mult+(res.lost?' − '+res.lost:'')+' = '+net;
   });
-  const diff=options[2]-options[1];
+  const diff=choices[2].net(pot)-choices[1].net(pot);
   $('why').textContent=swap
-    ? (diff>0?'10♥로 밀면 ':'8♥를 받으면 ')+Math.abs(diff)+'칩 더 얻습니다.'
+    ? (diff===0?'8♥와 10♥의 순수익이 같습니다.':(diff>0?'10♥로 밀면 ':'8♥를 받으면 ')+Math.abs(diff)+'칩 더 얻습니다.')
     : '기본 배치에서는 한 번 밀어도 10♥에 닿지 않습니다.';
   $('tip').textContent=swap
-    ? '8♥를 받으면 숫자 적중으로 팟에 55칩이 더해집니다. 10♥로 밀면 건 5칩을 잃고 팟이 8배가 됩니다. 팟을 19칩과 20칩으로 바꿔 보세요.'
+    ? `8♥를 받으면 숫자 적중으로 팟에 ${keep.res.profit}칩이 더해집니다. 10♥로 밀면 건 ${push.res.lost}칩을 잃고 팟이 ${push.ev.mult}배가 됩니다. 팟을 ${threshold-1}칩과 ${threshold}칩으로 바꿔 보세요.`
     : '9♥와 10♥를 교환해 보세요. 10은 여전히 네 칸이지만, 8♥ 오른쪽에서 스트레이트를 완성할 수 있습니다.';
 }
 document.querySelectorAll('[data-swap]').forEach(btn=>btn.onclick=()=>{swap=!!Number(btn.dataset.swap);render()});

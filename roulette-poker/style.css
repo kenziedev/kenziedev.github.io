@@ -52,12 +52,12 @@ button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px 
 .toggle input { accent-color: var(--brass); width: 16px; height: 16px; }
 
 /* ── 본판 ─────────────────────────────────────────── */
-.table { display: grid; grid-template-columns: minmax(320px, 540px) minmax(360px, 1fr); gap: 28px; align-items: start; }
+.table { display: grid; grid-template-columns: minmax(320px, min(46%, 540px)) minmax(0, 1fr); gap: 24px; align-items: start; }
 .wheel-col { position: sticky; top: 12px; display: grid; gap: 8px; }
 .wheel-wrap { position: relative; aspect-ratio: 1; }
 #wheel { display: block; width: 100%; height: 100%; }
 .wheel-note { margin: 0; text-align: center; font-size: 12.5px; color: var(--mute); }
-.side { display: grid; gap: 12px; min-width: 0; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 
 @media (max-width: 900px) {
   .table { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -75,7 +75,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px 
 .hatch-bg { fill: #1a2140; }
 .hatch-ln { stroke: #39456f; stroke-width: 2; }
 .lbl { fill: var(--ivory); font: 600 15px var(--font-body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.lbl .s { font-size: 13px; }
+.lbl.s { font-size: 12px; }
 .pocket.joker .lbl { fill: var(--ink); font-size: 17px; }
 .pocket.closed .cell { opacity: 0.38; }
 .pocket.closed .lbl { opacity: 0.4; }
@@ -127,7 +127,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px 
 
 /* ── 패 ──────────────────────────────────────────── */
 .hand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.slots { display: flex; gap: 6px; }
+.slots { display: flex; gap: 6px; max-width: 100%; }
 .card { width: 44px; height: 58px; border-radius: 7px; background: var(--ivory); color: var(--ink); display: grid; justify-items: center; align-content: center; font-family: var(--font-display); line-height: 1.05; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
 .card b { font-size: 21px; font-weight: 800; }
 .card i { font-style: normal; font-size: 18px; }
@@ -148,9 +148,22 @@ button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px 
 .log { min-height: 38px; padding: 8px 12px; border-left: 3px solid var(--brass); background: rgba(255, 255, 255, 0.035); border-radius: 0 8px 8px 0; font-size: 14px; }
 
 /* ── 베팅판 ───────────────────────────────────────── */
-#panel { display: grid; gap: 12px; min-width: 0; }
-.grid { display: grid; grid-template-columns: 48px repeat(9, minmax(0, 1fr)); gap: 3px; }
-.corner { display: grid; place-items: center; text-align: center; font-size: 10.5px; line-height: 1.25; color: var(--mute); }
+#panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.board { min-width: 0; }
+#rank-strip { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--brass-dim) transparent; }
+.grid { display: grid; grid-template-columns: 44px repeat(var(--rank-count), minmax(0, 1fr)); gap: 3px; padding: 9px 5px 3px; min-width: 542px; }
+.corner { display: grid; place-items: center; text-align: center; font-size: 10.5px; line-height: 1.25; color: var(--mute); background: var(--felt); }
+.grid .corner, .grid .suit { position: sticky; left: 0; z-index: 2; box-shadow: -5px 0 var(--felt), 3px 0 var(--felt); }
+.grid .spot { min-height: 52px; }
+.grid .spot-pay { white-space: nowrap; }
+.grid .spot.rank { min-width: 0; padding-inline: 0; }
+.grid .spot.has-bet { padding-top: 9px; }
+.grid .spot .stake { top: -8px; right: -3px; min-width: 20px; height: 17px; padding-inline: 4px; font-size: 11px; }
+@media (max-width: 575px), (min-width: 901px) and (max-width: 1080px) {
+  .grid { min-width: 444px; grid-template-columns: 38px repeat(var(--rank-count), minmax(0, 1fr)); gap: 2px; }
+  .grid .spot-pay { font-size: 10px; letter-spacing: -0.04em; }
+  .grid .cell .tag { font-size: 9px; }
+}
 .spot { position: relative; appearance: none; display: grid; justify-items: center; align-content: center; min-height: 42px; padding: 3px 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--felt-3); cursor: pointer; transition: border-color 0.12s, background-color 0.12s; }
 .spot:hover:not(:disabled) { border-color: var(--brass); }
 .spot:disabled { cursor: default; }
@@ -168,7 +181,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px 
 .cell.out { border-color: var(--brass); background: rgba(220, 182, 101, 0.15); }
 .cell.way { border: 1px dashed var(--brass-dim); }
 .cell .tag { font-size: 10.5px; font-weight: 600; letter-spacing: -0.03em; color: var(--brass); white-space: nowrap; }
-.cell .dup { position: absolute; top: 0; right: 3px; font-size: 10px; color: var(--ivory); }
+.cell .dup { font-size: 10px; color: var(--ivory); line-height: 1; }
 .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 3px; }
 .spot.color { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 8px; min-height: 38px; }
 .spot.color.red { background: #4d211e; border-color: #7d3832; }

@@ -65,6 +65,28 @@
     return pos.flatMap((p, i) => p === i ? [] : [i]);
   }
 
+  // 기력 배분안을 만들기만 한다. 먼저 둔 색이 동액일 때 깃발을 받는다.
+  function autoBets(s) {
+    if (s.phase !== 'bet') return [];
+    const budget = Math.min(s.g.chips, s.b.limit);
+    if (budget <= 0) return [];
+    const live = Core.liveCards(s.wheel, s.closed);
+    const available = area => Core.areaLiveCount(live, area) > 0;
+    const count = key => s.b.soldiers.filter(p => Battle.inRally({ type: 'color', key }, p)).length;
+    const color = { type: 'color', key: count('red') > count('black') ? 'red' : 'black' };
+    if (!available(color)) color.key = color.key === 'red' ? 'black' : 'red';
+    if (!available(color)) return [];
+
+    const last = s.g.items.findLast(p => p.kind === 'card');
+    let target = last && { type: 'rank', key: last.rank };
+    if (!target || !available(target)) {
+      target = { type: 'suit', key: color.key === 'red' ? Battle.HEART : Battle.SPADE };
+    }
+    const half = Math.floor(budget / 2);
+    if (!half || !available(target)) return [{ ...color, stake: budget }];
+    return [{ ...color, stake: budget - half }, { ...target, stake: half }];
+  }
+
   function setBets(s, bets) {
     if (s.phase !== 'bet' || !Array.isArray(bets)) return false;
     const live = Core.liveCards(s.wheel, s.closed);
@@ -120,6 +142,7 @@
     const delta = (key) => b.stats[key] - s.b.stats[key];
     const last = {
       idx, item, ev, rally, profit, lost, refund, blocked: delta('blocked'),
+      bonus: Core.nudgeBonus(g.items, s.cfg),
       savedPot: delta('savedPot'), savedChips: delta('savedChips'),
       elite: b.stats.aid[1] - s.b.stats.aid[1],
       aid: b.stats.aid.reduce((n, count, i) => n + count - s.b.stats.aid[i], 0),
@@ -134,6 +157,27 @@
     return outcome && outcome.last;
   }
 
+  // 동점은 제자리, 왼쪽, 오른쪽 순. 이전 판본 비교에도 같은 점수식을 쓴다.
+  function recommend(s, { reserve = false, inspect = preview } = {}) {
+    if (s.phase !== 'landed') return null;
+    if (!s.nudges) return 0;
+    const left = s.cfg.spinsPerHand - s.g.items.length - 1;
+    // 마지막 공은 기력 증감(net)에 이미 최종 공격이 포함된다.
+    const score = p => p.net + (left ? p.pot * p.ev.mult : 0);
+    const stay = score(inspect(s, 0));
+    let best = stay, dir = 0;
+    for (const d of [-1, 1]) {
+      const p = inspect(s, d);
+      if (p && score(p) > best) {
+        best = score(p);
+        dir = d;
+      }
+    }
+    // 보존 모드는 남은 공이 많을수록 소폭 이득을 위해 밀기를 쓰지 않는다.
+    const threshold = reserve && left >= s.nudges ? 0.6 * s.b.limit * left : 0;
+    return best - stay >= threshold ? dir : 0;
+  }
+
   function resolve(s, dir = 0) {
     const outcome = simulate(s, dir);
     if (!outcome) return false;
@@ -143,6 +187,7 @@
     s.last = last;
     s.closed.push(last.idx);
     if (dir) s.nudges--;
+    s.nudges += last.bonus;
     if (last.refund) s.insuranceReady = false;
     s.landed = null;
     s.bets = [];
@@ -159,7 +204,7 @@
   }
 
   function shopOffers(s, rng) {
-    // 공 5개, 밀기 1회, 테이블당 최대 3판을 유지하고 카드 구성을 바꾸는 개조를 보장한다.
+    // 공 5개, 기본 밀기 1회, 지역당 최대 3턴을 유지하고 카드 구성을 바꾸는 개조를 보장한다.
     const pool = Core.rollOffers(s, Core.UPGRADES.length, rng)
       .filter((o) => !['nudge', 'sixth', 'extrahand'].includes(o.key));
     const changesDeck = (o) => ['dye', 'promote', 'seal'].includes(o.key);
@@ -198,5 +243,5 @@
     return true;
   }
 
-  return { create, swap, undo, changedSlots, setBets, spin, preview, resolve, next, pick };
+  return { create, swap, undo, changedSlots, autoBets, setBets, spin, preview, recommend, resolve, next, pick };
 });

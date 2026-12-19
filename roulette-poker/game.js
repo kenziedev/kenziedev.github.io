@@ -13,6 +13,7 @@
   const BOARD_SUITS = [0, 1, 3, 2]; // 휠과 같은 순서: ♠ ♥ ♣ ♦
   const CHIP_FRACS = [0.1, 0.25, 0.5, 1]; // 칩 크기 = 테이블 리밋의 몇 배
   const BEST_KEY = 'wheel-poker-best';
+  const SNAPSHOT_VERSION = 2; // v1의 36장 휠은 랭크 번호와 족보 순서가 다르다.
   const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   let S = null; // 게임 상태. 전부 JSON으로 옮길 수 있는 값만 넣는다.
@@ -37,7 +38,7 @@
   function newRun() {
     const fast = S ? S.fast : false;
     S = {
-      v: 1, phase: 'bet', ended: null,
+      v: SNAPSHOT_VERSION, phase: 'bet', ended: null,
       tableIndex: 0, handIndex: 0, spinIndex: 0,
       chips: C.START_CHIPS, tableStart: C.START_CHIPS,
       cfg: C.newConfig(), wheel: C.makeWheel(TABLES[0].greens),
@@ -151,8 +152,11 @@
     S.handLost += res.lost - res.refund;
     S.items.push(res.item);
     S.closed.push(S.landed);
+    // 빈칸도 한 자리다. 미리보기나 밀기 도중에는 추가 횟수를 지급하지 않는다.
+    const bonus = C.nudgeBonus(S.items, S.cfg);
+    S.nudgesLeft += bonus;
     S.lastSpin = {
-      item: res.item, lost: res.lost, refund: res.refund, gold: res.gold,
+      item: res.item, lost: res.lost, refund: res.refund, gold: res.gold, bonus,
       wins: res.wins.map((w) => ({ type: w.bet.type, key: w.bet.key, gain: w.gain })),
     };
     S.landed = null;
@@ -241,6 +245,7 @@
     if (ls.gold) parts.push(`황금 칸으로 팟 ${signed(ls.gold)}`);
     if (ls.refund) parts.push(`보험으로 ${fmt(ls.refund)}칩 환급`);
     else if (ls.lost) parts.push(`빗나간 칩 ${fmt(ls.lost)}`);
+    if (ls.bonus) parts.push(`세 장째 하이카드로 밀기 +${ls.bonus}회`);
     return parts.length ? `${head} ${parts.join(', ')}.` : head;
   }
 
@@ -261,9 +266,14 @@
     if (p.kind === 'card') return SUITS[p.suit].color;
     return p.kind;
   }
-  function pocketLabel(p) {
-    if (p.kind === 'card') return `${RANKS[p.rank]}<tspan class="s">${SUITS[p.suit].sym}</tspan>`;
-    return p.kind === 'joker' ? '★' : '0';
+  function pocketLabel(p, angle) {
+    const text = (radius, label, cls = '') => {
+      const [x, y] = polar(radius, angle);
+      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" class="lbl${cls}">${label}</text>`;
+    };
+    // 53칸 이상에서도 '10'과 무늬가 옆 칸을 가리지 않도록 두 동심원에 따로 적는다.
+    if (p.kind === 'card') return text(R_LABEL - 8, RANKS[p.rank]) + text(R_LABEL + 10, SUITS[p.suit].sym, ' s');
+    return text(R_LABEL, p.kind === 'joker' ? '★' : '0');
   }
 
   function renderWheel() {
@@ -278,8 +288,8 @@
       h += `<path class="betmark" d="${sector(R_OUT + 2, R_RIM - 1.5, a1 + 0.7, a2 - 0.7)}"/>`;
       if (!p.sealed) {
         if (p.gold) h += `<path class="goldband" d="${sector(R_IN + 0.5, R_IN + 6, a1 + 0.8, a2 - 0.8)}"/>`;
-        const l = polar(R_LABEL, i * st), d = polar(R_OUT - 8, i * st);
-        h += `<text x="${l[0].toFixed(1)}" y="${l[1].toFixed(1)}" class="lbl">${pocketLabel(p)}</text>`;
+        const d = polar(R_OUT - 6, i * st);
+        h += pocketLabel(p, i * st);
         h += `<circle class="outdot" cx="${d[0].toFixed(1)}" cy="${d[1].toFixed(1)}" r="3"/>`;
       }
       h += '</g>';
@@ -503,11 +513,11 @@
         `<span class="spot-label">${label}</span><span class="spot-pay">${pay == null ? '닫힘' : payText(pay)}</span>` +
         `${b ? `<span class="stake">${fmt(b.stake)}</span>` : ''}</button>`;
     };
-    let h = '<div class="board"><div class="grid"><div class="corner">무늬<br>숫자</div>';
-    for (let r = 0; r < 9; r++) h += spot('rank', r, RANKS[r], 'rank');
+    let h = `<div class="board"><div id="rank-strip"><div class="grid" style="--rank-count:${RANKS.length}"><div class="corner">무늬<br>숫자</div>`;
+    for (let r = 0; r < RANKS.length; r++) h += spot('rank', r, RANKS[r], 'rank');
     for (const s of BOARD_SUITS) {
       h += spot('suit', s, SUITS[s].sym, 'suit ' + SUITS[s].color);
-      for (let r = 0; r < 9; r++) {
+      for (let r = 0; r < RANKS.length; r++) {
         const id = C.cardId(r, s);
         const n = view.live.get(id) || 0, all = total.get(id) || 0;
         let cls = 'cell ' + SUITS[s].color, tag = '';
@@ -519,7 +529,7 @@
           `${n > 1 ? `<span class="dup">${n}칸</span>` : ''}${tag ? `<span class="tag">${tag}</span>` : ''}</div>`;
       }
     }
-    h += '</div><div class="colors">' + spot('color', 'red', '빨강', 'color red') + spot('color', 'black', '검정', 'color black') + '</div></div>';
+    h += '</div></div><div class="colors">' + spot('color', 'red', '빨강', 'color red') + spot('color', 'black', '검정', 'color black') + '</div></div>';
     return h;
   }
 
@@ -600,11 +610,25 @@
   }
 
   function renderPanel(view) {
+    const left = $('rank-strip')?.scrollLeft || 0;
     let h;
     if (S.phase === 'handEnd') h = renderResult();
     else if (S.phase === 'shop') h = renderShop();
     else h = renderBoard(view, S.phase !== 'bet') + renderControls();
     $('panel').innerHTML = h;
+    if (left && $('rank-strip')) $('rank-strip').scrollLeft = left;
+  }
+
+  function renderRules() {
+    const cfg = C.newConfig(), first = TABLES[0], wheel = C.makeWheel(first.greens);
+    const live = C.liveCards(wheel, []);
+    const payout = (type, key) => payText(C.payoutFor(cfg, live, { type, key }));
+    const bet = { type: 'rank', key: RANKS.indexOf('8'), stake: first.limit };
+    const hit = wheel.findIndex((p) => p.kind === 'card' && p.rank === bet.key);
+    const example = C.settle(cfg, first, wheel, [], [bet], hit, false);
+    $('wheel-note').textContent = `기본 휠은 카드 ${C.DECK_SIZE}장과 초록 칸 ${first.greens}개입니다. 밀면 닫힌 칸을 건너뛰어 가장 가까운 열린 칸으로 갑니다.`;
+    $('nudge-rule').textContent = `판마다 기본 밀기 ${cfg.nudgesPerHand}회가 있습니다. 세 번째 공을 확정한 뒤 하이카드라면 밀기 1회를 더 받습니다. 꽝도 한 자리로 셉니다.`;
+    $('bet-example').textContent = `처음 배당은 색 ${payout('color', 'red')}, 무늬 ${payout('suit', 0)}, 숫자 ${payout('rank', bet.key)}입니다. 첫 공에 숫자 8에 ${bet.stake}칩을 걸어 맞히면 팟에 ${example.profit}칩이 쌓입니다.`;
   }
 
   function renderRef(view) {
@@ -659,7 +683,7 @@
     else if (act === 'clear') clearBets();
     else if (act === 'repeat') repeatBets();
     else if (act === 'spin') spin();
-    else if (act === 'keep') settle();
+    else if (act === 'keep' && !animating) settle();
     else if (act === 'nudge') nudge(Number(el.dataset.dir));
     else if (act === 'next') nextHand();
     else if (act === 'shop') openShop();
@@ -717,14 +741,20 @@
 
   // ── 시작 ────────────────────────────────────────────────────────────
   function start(data) {
-    if (data && data.v === 1 && Array.isArray(data.wheel) && TABLES[data.tableIndex]) {
+    if (data && data.v === SNAPSHOT_VERSION && Array.isArray(data.wheel) &&
+        data.wheel.filter((p) => p.kind === 'card').length === C.DECK_SIZE && TABLES[data.tableIndex]) {
       S = data;
       C.syncIds(S.wheel);
       if (S.phase === 'spin') { S.chips += staked(); S.phase = 'bet'; S.landed = null; }
     } else {
       newRun();
+      if (data && data.v === 1) {
+        S.fast = !!data.fast;
+        notice = `기존 36장 판은 이어 할 수 없어 ${C.DECK_SIZE}장으로 새 판을 시작합니다. 최고 기록은 유지됩니다.`;
+      }
     }
     wheelDirty = true;
+    renderRules();
     commit();
     render();
   }

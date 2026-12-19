@@ -9,28 +9,29 @@
   'use strict';
 
   // ── 카드 ────────────────────────────────────────────────────────────
-  // 숏덱: 6부터 A까지 9랭크 × 4무늬 = 36장. 룰렛의 1~36번 칸과 수가 같다.
-  const RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  // 표준 덱 52장. 초록 칸과 조커는 덱 크기와 배당의 기준에 포함하지 않는다.
+  const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const SUITS = [
     { key: 'S', sym: '♠', name: '스페이드', color: 'black' },
     { key: 'H', sym: '♥', name: '하트', color: 'red' },
     { key: 'D', sym: '♦', name: '다이아', color: 'red' },
     { key: 'C', sym: '♣', name: '클로버', color: 'black' },
   ];
-  // 휠은 무늬별 네 구역(♠ ♥ ♣ ♦)이고, 구역 안에서는 6부터 A까지 차례로 놓인다.
+  const DECK_SIZE = RANKS.length * SUITS.length;
+  // 휠은 무늬별 네 구역(♠ ♥ ♣ ♦)이고, 구역 안에서는 2부터 A까지 차례로 놓인다.
   // 그래서 옆 칸은 같은 무늬의 이웃 숫자다. 밀기는 숫자를 한 칸 옮기는 도구가 된다.
   const WHEEL_SUIT_ORDER = [0, 1, 3, 2];
 
   // ── 족보 ────────────────────────────────────────────────────────────
-  // 배수가 낮은 것부터. 숏덱에서는 플러시가 풀하우스보다 드물어서 더 높다.
+  // 기본 배수가 낮은 것부터. 표준 덱에서는 풀하우스가 플러시보다 높다.
   const CATS = [
     { key: 'high', name: '하이카드', mult: 1 },
     { key: 'pair', name: '원페어', mult: 2 },
     { key: 'two', name: '투페어', mult: 3 },
     { key: 'trips', name: '트립스', mult: 5 },
     { key: 'straight', name: '스트레이트', mult: 8 },
-    { key: 'full', name: '풀하우스', mult: 12 },
-    { key: 'flush', name: '플러시', mult: 15 },
+    { key: 'flush', name: '플러시', mult: 12 },
+    { key: 'full', name: '풀하우스', mult: 15 },
     { key: 'quads', name: '포카드', mult: 25 },
     { key: 'sflush', name: '스트레이트 플러시', mult: 50 },
     { key: 'five', name: '파이브카드', mult: 80 },
@@ -38,11 +39,13 @@
   const CAT = {};
   CATS.forEach((c, i) => { CAT[c.key] = i; });
 
-  // A는 6 아래로도 붙는다: A-6-7-8-9.
+  // A는 A-2-3-4-5와 10-J-Q-K-A 양쪽 끝에서만 쓴다.
   const STRAIGHT_WINDOWS = [
-    [8, 0, 1, 2, 3], [0, 1, 2, 3, 4], [1, 2, 3, 4, 5],
-    [2, 3, 4, 5, 6], [3, 4, 5, 6, 7], [4, 5, 6, 7, 8],
+    [RANKS.indexOf('A'), 0, 1, 2, 3],
+    ...Array.from({ length: RANKS.length - 4 }, (_, r) => [r, r + 1, r + 2, r + 3, r + 4]),
   ];
+  // 족보 전수 계산과 봇 탐색에서 같은 창을 반복해서 읽으므로 랭크별 비트로도 보관한다.
+  const STRAIGHT_MASKS = STRAIGHT_WINDOWS.map((win) => win.reduce((mask, r) => mask | (1 << r), 0));
 
   // ── 테이블(스테이지) ────────────────────────────────────────────────
   // limit: 한 스핀에 걸 수 있는 총액, seed: 매 판 팟에 미리 놓이는 칩,
@@ -148,7 +151,7 @@
   }
 
   // ── 베팅 ────────────────────────────────────────────────────────────
-  // 베팅은 세 가지 구역뿐이다: 색(red/black), 무늬(0~3), 숫자(랭크 0~8).
+  // 베팅은 세 가지 구역뿐이다: 색(red/black), 무늬(0~3), 숫자(랭크 0~12).
   function inArea(bet, rank, suit) {
     if (bet.type === 'color') return SUITS[suit].color === bet.key;
     if (bet.type === 'suit') return suit === bet.key;
@@ -163,11 +166,11 @@
     return n;
   }
 
-  // 배당 = 36 ÷ (구역 안에 살아 있는 카드 종류 수) − 1. 살아 있는 카드가 없으면 걸 수 없다(null).
+  // 배당 = 52 ÷ (구역 안에 살아 있는 카드 종류 수) − 1. 살아 있는 카드가 없으면 걸 수 없다(null).
   function payoutFor(cfg, live, bet) {
     const n = areaLiveCount(live, bet);
     if (n === 0) return null;
-    return 36 / n - 1 + ((cfg.payoutBonus && cfg.payoutBonus[bet.type]) || 0);
+    return DECK_SIZE / n - 1 + ((cfg.payoutBonus && cfg.payoutBonus[bet.type]) || 0);
   }
 
   // ── 스핀 ────────────────────────────────────────────────────────────
@@ -228,13 +231,15 @@
   // 다섯 장 이하의 묶음에서 만들 수 있는 족보를 모두 찾아 배수가 가장 높은 것을 고른다.
   function evalUpToFive(items, mults) {
     let w = 0;
-    const cnt = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const cnt = new Array(RANKS.length).fill(0);
+    let ranks = 0;
     let suit = -1, sameSuit = true, reals = 0;
     for (const it of items) {
       if (it.kind === 'joker') w++;
       else if (it.kind === 'card') {
         reals++;
         cnt[it.rank]++;
+        ranks |= 1 << it.rank;
         if (suit === -1) suit = it.suit; else if (suit !== it.suit) sameSuit = false;
       }
     }
@@ -245,14 +250,8 @@
       if (c > c1) { c2 = c1; c1 = c; } else if (c > c2) c2 = c;
     }
     const need = (k, c) => Math.max(0, k - c);
-    let fits = false;
-    if (total === 5 && distinct === reals) {
-      for (const win of STRAIGHT_WINDOWS) {
-        let ok = true;
-        for (let r = 0; r < 9; r++) if (cnt[r] && !win.includes(r)) { ok = false; break; }
-        if (ok) { fits = true; break; }
-      }
-    }
+    // 중복 랭크가 없고 실제 카드가 한 창에 다 들어가면 나머지는 조커로 채운다.
+    const fits = total === 5 && distinct === reals && STRAIGHT_MASKS.some((mask) => (mask & ranks) === ranks);
     const made = [CAT.high];
     if (c1 + w >= 2) made.push(CAT.pair);
     if (total >= 4 && need(2, c1) + need(2, c2) <= w) made.push(CAT.two);
@@ -289,6 +288,12 @@
       for (let i = start; i < n; i++) { pick.push(i); rec(i + 1); pick.pop(); }
     })(0);
     return best;
+  }
+
+  // 공을 하나 확정할 때마다 호출한다. 빈칸도 한 자리를 차지하며, 이미 쓴 밀기와
+  // 관계없이 세 번째 공에서만 하이카드 구제 기회를 준다.
+  function nudgeBonus(items, cfg) {
+    return items.length === 3 && evaluate(items, cfg.mults).cat === CAT.high ? 1 : 0;
   }
 
   // 아직 덜 모인 패가 플러시·스트레이트까지 몇 장 남았는지(화면 안내용).
@@ -349,7 +354,7 @@
     {
       key: 'promote', axis: '휠',
       make(rng, st) {
-        const rank = 4 + Math.floor(rng() * 5); // 10, J, Q, K, A 중 하나
+        const rank = RANKS.indexOf('10') + Math.floor(rng() * 5); // 10, J, Q, K, A 중 하나
         const pool = cardPockets(st.wheel).filter((p) => p.rank !== rank);
         if (pool.length < 3) return null;
         const ids = shuffled(pool, rng).slice(0, 3).map((p) => p.id);
@@ -365,7 +370,7 @@
       key: 'seal', axis: '휠',
       make(rng, st) {
         const ranks = [];
-        for (let r = 0; r < 9; r++) if (cardPockets(st.wheel).some((p) => p.rank === r)) ranks.push(r);
+        for (let r = 0; r < RANKS.length; r++) if (cardPockets(st.wheel).some((p) => p.rank === r)) ranks.push(r);
         if (ranks.length <= 5) return null;
         const rank = ranks[Math.floor(rng() * ranks.length)];
         const ids = cardPockets(st.wheel).filter((p) => p.rank === rank).map((p) => p.id);
@@ -447,7 +452,7 @@
     {
       key: 'rankpay', axis: '칩',
       make() {
-        return { title: '숫자 배당 +3', text: '숫자 베팅의 배당이 3 오릅니다. 처음 휠 기준 8배에서 11배가 됩니다.', data: {} };
+        return { title: '숫자 배당 +3', text: '숫자 베팅의 배당이 3 오릅니다. 처음 휠 기준 12배에서 15배가 됩니다.', data: {} };
       },
       apply(st) { st.cfg.payoutBonus.rank += 3; },
     },
@@ -488,12 +493,12 @@
   }
 
   return {
-    RANKS, SUITS, CATS, CAT, TABLES, START_CHIPS, STRAIGHT_WINDOWS, tableMults,
+    RANKS, SUITS, DECK_SIZE, CATS, CAT, TABLES, START_CHIPS, STRAIGHT_WINDOWS, tableMults,
     newConfig, makeWheel, syncIds, setHouseCount, isHouse, cardId,
     isOpen, openIndices, liveCards,
     inArea, areaLiveCount, payoutFor,
     spin, neighbor, pocketItem, settle,
-    evaluate, draws,
+    evaluate, draws, nudgeBonus,
     UPGRADES, rollOffers, applyOffer,
   };
 });

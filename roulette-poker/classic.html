@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>룰렛 포커 휠 빌더</title>
+<title>룰렛 포커 휠 빌더 · 클래식</title>
 <meta name="claude:search" content="룰렛 휠이 카드를 나눠 주는 1인용 포커 게임 프로토타입입니다. 색, 무늬, 숫자에 칩을 걸고 공을 다섯 번 굴려 족보를 만들면 족보 배수가 그 판에 딴 칩에 곱해집니다. 테이블을 통과할 때마다 휠을 개조해 다섯 테이블을 넘습니다. 남색 테이블 위에 네 무늬 구역으로 나뉜 휠과 베팅판이 놓인 화면이며, 룰렛 로그라이크와 포커 덱빌딩 계열입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=06">
 </head>
 <body>
 <div class="app">
   <header class="top">
     <h1 class="brand">룰렛 포커 <b>휠 빌더</b></h1>
     <ol class="route" id="route" aria-label="테이블 진행"></ol>
-    <div class="top-actions"><a style="color:var(--brass)" href="index.html">전장 모드로</a>
+    <div class="top-actions"><a style="color:var(--brass)" href="index.html">원정대 모드로</a>
       <span class="best" id="best"></span>
       <label class="toggle" for="fast"><input type="checkbox" id="fast"> 빠른 스핀</label>
       <button class="ghost" id="restart" data-act="restart">새 게임</button>
@@ -28,7 +28,7 @@
         <svg id="wheel" viewBox="0 0 520 520" role="img" aria-label="카드가 적힌 룰렛 휠"></svg>
         <div class="center" id="center"></div>
       </div>
-      <p class="wheel-note">휠은 무늬별 네 구역입니다. 옆 칸은 같은 무늬의 이웃 숫자입니다.</p>
+      <p class="wheel-note" id="wheel-note"></p>
     </section>
 
     <section class="side">
@@ -43,17 +43,17 @@
           <li>색, 무늬, 숫자 중 원하는 곳에 칩을 걸고 공을 굴립니다.</li>
           <li>공이 멈춘 칸의 카드가 내 패에 들어옵니다. 맞힌 베팅의 수익은 팟에 쌓이고, 빗나간 칩은 잃습니다.</li>
           <li>공을 다 굴리면 족보 배수가 팟에 곱해져 칩으로 들어옵니다.</li>
-          <li>판마다 한 번, 멈춘 공을 옆 칸으로 밀 수 있습니다.</li>
+          <li id="nudge-rule"></li>
           <li>정해진 판 안에 목표 수익을 채우면 휠을 개조하고 다음 테이블로 갑니다.</li>
         </ol>
-        <p class="tip">이미 가진 숫자에 걸면, 맞혔을 때 페어가 되어 배수도 함께 오릅니다. 배당 ×8은 10칩을 걸어 맞히면 80칩이 팟에 쌓인다는 뜻입니다.</p>
+        <p class="tip" id="bet-example"></p>
         <div class="cats" id="cats"></div>
         <div class="mods" id="mods"></div>
       </details>
     </section>
   </main>
 </div>
-<script src="core.js"></script>
-<script src="game.js"></script>
+<script src="core.js?v=06"></script>
+<script src="game.js?v=06"></script>
 </body>
 </html>
