@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
+  <meta name="description" content="룰렛으로 영웅을 뽑고 자유롭게 배치하세요. 다섯 번의 침공에서 숲의 수정을 지키는 포커 디펜스.">
+  <title>룰렛 포커 · 수정의 숲</title>
+  <link rel="icon" href="assets/grove/crystal.png">
+  <link rel="preload" href="assets/grove/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/grove/field.png" as="image">
+  <link rel="stylesheet" href="grove.css?v=101">
+</head>
+<body>
+  <main id="shell"><div id="game">
+    <header>
+      <h1><i class="icon sword" aria-hidden="true"></i>룰렛 포커</h1>
+      <button id="collection">도감</button>
+      <div id="wave"></div><div id="phase"></div>
+      <div id="vital"><img src="assets/grove/crystal.png" alt="수정"><b>수정</b><span><i></i></span><strong id="life"></strong></div>
+      <nav aria-label="게임 메뉴">
+        <button id="pause" title="일시정지 / 메뉴" aria-label="일시정지 / 메뉴"><i class="icon" aria-hidden="true"></i></button>
+        <button id="sound" aria-label="소리" title="소리" aria-pressed="false"><i class="icon" aria-hidden="true"></i></button>
+        <button id="help" aria-label="게임 방법" title="게임 방법"><i class="icon" aria-hidden="true"></i></button>
+        <button id="reset" title="처음부터"><img src="assets/ui/return.png" alt="처음부터"></button>
+      </nav>
+    </header>
+    <section id="table" aria-label="포커 룰렛">
+      <div id="rotor">
+        <svg id="wheel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" aria-hidden="true"></svg>
+        <div id="tip" aria-hidden="true"></div>
+        <div id="mana"><i class="icon potion" aria-hidden="true"></i><b></b></div>
+        <button id="spin" class="gold">돌리기</button>
+        <small id="cost"></small>
+        <span id="energy" aria-hidden="true"><i></i></span>
+      </div>
+      <div id="handArea">
+        <div class="between"><h2 id="grade">이번 손패</h2><button id="odds" title="족보별 소환 확률"></button></div>
+        <div id="cards" aria-label="이번 손패"></div>
+        <div id="story" role="status"></div>
+        <button id="legend" aria-label="영웅 등급과 소환 확률"></button>
+      </div>
+    </section>
+    <section id="arena" aria-label="네 갈래 길과 수비대">
+      <div id="map">
+        <div id="altar"><div></div><img src="assets/grove/crystal.png" alt="숲의 수정"></div>
+        <canvas id="field" aria-label="적을 눌러 조준과 포격"></canvas>
+        <div id="forecast"></div><div id="range"></div><div id="posts"></div>
+      </div>
+    </section>
+    <section id="orders" aria-label="부대 지휘">
+      <div id="notice"><b id="benchCount"></b><span id="hint" role="status"></span></div>
+      <div id="bench" aria-label="영웅 대기석"></div>
+      <div id="commands">
+        <button id="auto">전원 배치</button>
+        <button id="begin" class="gold">웨이브 시작 ▶</button>
+      </div>
+    </section>
+  </div></main>
+  <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+  <noscript>이 게임은 JavaScript가 필요합니다.</noscript>
+  <script src="quest.js?v=070"></script>
+  <script src="quest-sound.js?v=070"></script>
+  <script src="siege.js?v=080"></script>
+  <script src="keep.js?v=090"></script>
+  <p id="load-failure" role="alert" hidden>게임을 불러오지 못했어요. 최신 브라우저에서 새로고침해 주세요.</p>
+  <script src="grove-game.js?v=101"></script>
+</body>
+</html>
