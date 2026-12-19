@@ -1,8 +1,10 @@
-# 룰렛 포커 · 수정의 숲 v0.9
+# 룰렛 포커 · 수정의 숲 v0.10
 
 | 경로 | 원작자 · 출처 | 적용 범위 및 변경 |
 |---|---|---|
-| grove/units.png, heroes.png, sword.png, mana.png | 0x72 · [Dungeon Tileset II v1.7](https://0x72.itch.io/dungeontileset-ii) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | 적의 이동과 대기, 영웅의 4프레임 대기, 무기와 물약. 캐릭터와 장비를 직업별로 조합하고 표시용 외곽선을 더했다. |
+| grove-game.js · 영웅과 몬스터 | [HexaPixel](https://hexapixel.itch.io/) · [Fantasy Characters](https://hexapixel.itch.io/16x16-animated-fantasy-characters) · [Dark Fantasy RPG Sprites](https://hexapixel.itch.io/dark-fantasy-16x16-sprite-pack-20-characters-32x32-48x48-upscales) | 용병 20종, 적 6종과 방향별 공격 효과 4종. 게임용 동작을 선별하고 영웅의 등급별 윤곽을 합성했다. |
+| grove-game.js · 조작과 상태 | HexaPixel · [Menus & HUD](https://hexapixel.itch.io/cozy-pixel-ui-kit) · [Cozy RPG Icons](https://hexapixel.itch.io/200-pixel-art-rpg-icons) · [Farming Pixel UI Kit](https://hexapixel.itch.io/farming-pixel-ui-kit) · [Cozy Bookshop](https://hexapixel.itch.io/pixel-ui-kit-cozy-bookshop) · [Cozy Apothecary](https://hexapixel.itch.io/pixel-ui-kit-cozy-apothecary) | 유료 라이선스로 게임에 내장. 버튼 상태, 창, 리본, 체력, 포격 충전, 대기석, 도감, 마나, 조준 및 메뉴 아이콘에 사용했다. 개별 그래픽의 재배포나 다른 프로젝트에서의 재사용은 해당 라이선스를 별도로 확보해야 한다. |
+| v0.9 · grove/units.png, heroes.png, sword.png, mana.png | 0x72 · [Dungeon Tileset II v1.7](https://0x72.itch.io/dungeontileset-ii) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | 적의 이동과 대기, 영웅의 4프레임 대기, 무기와 물약. 캐릭터와 장비를 직업별로 조합하고 표시용 외곽선을 더했다. |
 | grove/field.png | Jestan · [Classic RPG Tileset](https://jestan.itch.io/classic-rpg) · [동봉 허가문](grove/jestan.txt) · [OpenGameArt](https://opengameart.org/content/classic-rpg-tileset) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 16px 숲과 지면 타일을 골라 사방에서 중앙으로 이어지는 지도로 배치하고 색을 조정했다. |
 | grove/crystal.png | Counterplay Games · [OpenDuelyst](https://github.com/open-duelyst/duelyst) · [CC0](quest/license/units.txt) | neutral_monstercrystalwisp의 대기 프레임 발췌 |
 | grove/Galmuri11*.woff2 | 이민서(Quiple) · [갈무리](https://github.com/quiple/galmuri) 2.40.3 · [SIL OFL 1.1](grove/OFL.md) | Galmuri11 보통과 굵게 |
