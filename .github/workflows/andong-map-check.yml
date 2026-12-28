@@ -12,13 +12,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Validate the driving legs
-        if: hashFiles('andong/app.js') == ''
-        run: node andong/check-roads.mjs
-      - name: Check travel guide
-        if: hashFiles('andong/app.js') != ''
+      - name: Prepare Andong map layers from open data
         run: |
-          cd andong
-          npm install --prefix ../checks playwright@1.57.0 --no-audit --ignore-scripts
-          python3 -m http.server 8090 --bind 127.0.0.1 &
-          node ../checks/test.mjs
+          python3 -m pip install --quiet numpy pillow rasterio requests mapbox-vector-tile shapely
+          python3 checks/context.py
+      - name: Foot paths
+        if: always()
+        run: python3 checks/foot.py
+      - name: Elevation
+        if: always()
+        run: python3 checks/terrain.py
