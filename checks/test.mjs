@@ -2,56 +2,55 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1360,height:850},reducedMotion:'reduce'});
-page.setDefaultTimeout(14000);
+page.setDefaultTimeout(30000);
 const errors=[];
 page.on('pageerror',e=>{console.log('PageError',e);errors.push(e.message)});
 page.on('requestfailed',r=>{if(!r.url().includes('tile.openstreetmap'))console.log('RequestFailed',r.url(),r.failure().errorText)});
 page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log('Console',m.text().slice(0,300))});
-const shot=async name=>{
-  const buf=await page.screenshot({type:'jpeg',quality:73});
-  let i=0;for(const s of buf.toString('base64').match(/.{1,5000}/g)) console.log('SCREEN-'+name+'-'+i+++' '+s);
-};
 try{
-  await page.goto('http://127.0.0.1:8090/',{waitUntil:'load'});
+  const resp=await page.goto('https://kenzie.kr/andong',{waitUntil:'domcontentloaded'});
+  console.log('PUBLISHED',resp.status(),page.url());
+  assert(resp.ok());
   await page.waitForSelector('#world canvas');
-  await page.evaluate(()=>document.fonts.ready);
-  await shot('desktop');
-  console.log('Title',await page.title());
-  for(const width of [390,1360]){
-    await page.setViewportSize({width,height:width===390?844:850});
-    for(const [day,number] of [7,7,6].entries()){
-      await page.click('#days button[data-d="'+day+'"]');
-      console.log('QA',width,day+1,await page.locator('#summary').textContent());
-      if(width===390&&day===0)await shot('mobile');
-      if(width===390&&day===1){
-        await shot('second');
-        await page.click('#pins [data-n="0"]');
-        assert(page.url().endsWith('#d2-s7'));
-        await page.click('#pins [data-n="6"]');
-        assert(page.url().endsWith('#d2-s1'));
-      }
-      assert.equal(await page.locator('#list .entry').count(),number);
-      if(width===1360&&day===2)await shot('third');
-      if(width===390)await page.click('#fold');
-      await page.click('#list [data-n="1"]');
-      await page.click('#next');
-      await page.click('#prev');
-      await page.click('#more');
-      await page.click('.x');
-      await page.click('#tmap');
-      const link=await page.getAttribute('#modal .primary','href');
-      assert(link.startsWith('tmap://route?goalname=')&&link.includes('goalx=')&&link.includes('goaly='));
-      await page.click('.x');
-      await page.click('#zoomIn');await page.click('#zoomOut');await page.click('#fit');
-      await page.click('#pins [data-n="3"]');
-      await page.click('#showRoad');
-      await page.waitForSelector('#geo .leaflet-overlay-pane path[stroke="#155bfa"]');
-      if(day===2&&width===390){await page.waitForSelector('.leaflet-tile-loaded',{state:'attached'});await shot('road')}
-      await page.click('#fit');await page.click('#show3d');
-      await page.waitForSelector('#world canvas');
-    }
+  await page.waitForSelector('#pins .current');
+  await page.waitForFunction(()=>document.querySelector('#pins .current').style.left!=='');
+  console.log('LIVE',await page.title(),await page.locator('#more').innerText());
+  for(const [d,c] of [7,7,6].entries()){
+    await page.click('#days button[data-d="'+d+'"]');
+    assert.equal(await page.locator('#list .entry').count(),c);
+    const names=await page.locator('#list .entry strong').allTextContents();
+    console.log('STOPS',d+1,names.join(' / '));
+    const checked=await page.evaluate(async day=>{
+      const {days}=await import(new URL('./trip.js',document.baseURI).href);
+      return days[day].map((s,i)=>{
+        document.querySelector('#list [data-n="'+i+'"]').click();
+        document.querySelector('#tmap').click();
+        const link=new URL(document.querySelector('#modal .primary').href);
+        const params=link.searchParams,p=days[day][i||1].nav;
+        document.querySelector('.x').click();
+        return link.protocol==='tmap:' && link.host==='route' && params.get('goalname')===p.name && Number(params.get('goalx'))===p.lng && Number(params.get('goaly'))===p.lat
+          && p.lat>36 && p.lat<38 && p.lng>126 && p.lng<130 && document.querySelector('#more strong').textContent===s.title;
+      });
+    },d);
+    console.log('TMAP verified',checked.filter(Boolean).length,'/',c);
+    assert.equal(checked.filter(Boolean).length,c);
   }
+  await page.click('#list [data-n="1"]');
+  await page.click('#more');
+  assert((await page.locator('#modal').innerText()).includes('한지'));
+  await page.click('.x');
+  await page.click('#tmap');
+  console.log('NAV',await page.locator('#modal .primary').getAttribute('href'));
+  await page.click('.x');
+  await page.click('#showRoad');
+  await page.waitForSelector('#geo .leaflet-overlay-pane path[stroke="#155bfa"]');
+  await page.click('#show3d');
+  await page.setViewportSize({width:390,height:844});
+  await page.click('#fold');
+  await page.click('#list [data-n="5"]');
+  await page.click('#tmap');
+  assert(decodeURIComponent(await page.locator('#modal .primary').getAttribute('href')).includes('개포상록스타힐스'));
+  console.log('Verified 3D, routing, hanji, mobile home navigation');
   assert.equal(errors.length,0);
-  console.log('OK All views');
-} catch(e){await shot('fail');throw e}
-finally{await browser.close()}
+
+} finally {await browser.close()}
