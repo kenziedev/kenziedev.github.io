@@ -33,7 +33,7 @@ let geo,paths,extent,focusBounds;
 const api={days,world:$('world'),pins:$('pins'),needle:$('needle'),margins,stop,fail};
 function margins(){
   if(mobile())return {left:12,right:39,top:72,bottom:34};
-  return {left:$('panel').getBoundingClientRect().right+10,right:70,top:91,bottom:$('detail').offsetHeight+50}
+  return {left:$('panel').getBoundingClientRect().right+10,right:70,top:119,bottom:$('detail').offsetHeight+50}
 }
 function toast(s){
   $('toast').textContent=s;$('toast').classList.add('open');clearTimeout(idToast);
@@ -75,6 +75,11 @@ function play(){
   setList(false);playing=true;updatePlay();
   const next=()=>{if(pos===days[day].length-1)return stop();pick(pos+1,true);timer=setTimeout(next,3300)};
   pick(0,true);timer=setTimeout(next,1400);
+}
+function pickPin(i){
+  if(day===1 && days[day][i].id==='hotel'){
+    pick(pos===6?0:pos===0||pos>=4?6:0);
+  }else pick(i);
 }
 function marker(i,s,active){
   let n=i+1;
@@ -197,7 +202,7 @@ function drawGeo(){
     const ll=point(s.place);
     extent.extend(ll);
     const m=L.marker(ll,{icon:L.divIcon({html:marker(j,s,pos===j),className:'geoPin',iconSize:[0,0]}),zIndexOffset:j===pos?3000:j===active-1?1500:0,keyboard:false}).addTo(paths);
-    m.on('click',()=>pick(j));
+    m.on('click',()=>pickPin(j));
   });
   if(stops[active].target!==stops[active].id){
     L.marker(point(stops[active].nav),{icon:L.divIcon({className:'parking',html:'P',iconSize:[23,23]}),title:stops[active].nav.name,zIndexOffset:900}).addTo(paths).on('click',()=>details(false));
@@ -211,7 +216,8 @@ function geoFit(all){
   geo.fitBounds(all?extent:focusBounds,{animate:false,maxZoom:16,paddingTopLeft:[m.left+38,m.top+54],paddingBottomRight:[m.right+24,m.bottom+32]});
 }
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)selectDay(+b.dataset.d)};
-$('list').onclick=$('pins').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pick(+b.dataset.n)};
+$('pins').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pickPin(+b.dataset.n)};
+$('list').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pick(+b.dataset.n)};
 $('play').onclick=play;$('fold').onclick=()=>{stop();setList(!document.body.classList.contains('openlist'))};
 $('shade').onclick=()=>setList(false);
 $('show3d').onclick=()=>typeChange(false);$('showRoad').onclick=()=>typeChange(true);

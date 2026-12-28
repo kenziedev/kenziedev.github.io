@@ -23,7 +23,14 @@ try{
       await page.click('#days button[data-d="'+day+'"]');
       console.log('QA',width,day+1,await page.locator('#summary').textContent());
       if(width===390&&day===0)await shot('mobile');
-      if(width===390&&day===1)await shot('second');
+      if(width===390&&day===1){
+        await shot('second');
+        await page.click('#pins [data-n="0"]');
+        assert(page.url().endsWith('#d2-s7'));
+        await page.click('#pins [data-n="6"]');
+        assert(page.url().endsWith('#d2-s1'));
+      }
+      assert.equal(await page.locator('#list .entry').count(),number);
       if(width===1360&&day===2)await shot('third');
       if(width===390)await page.click('#fold');
       await page.click('#list [data-n="1"]');
@@ -38,8 +45,8 @@ try{
       await page.click('#zoomIn');await page.click('#zoomOut');await page.click('#fit');
       await page.click('#pins [data-n="3"]');
       await page.click('#showRoad');
-      await page.waitForSelector('#geo .leaflet-overlay-pane path');
-      if(day===2&&width===390){await page.waitForSelector('.leaflet-tile-loaded');await shot('road')}
+      await page.waitForSelector('#geo .leaflet-overlay-pane path[stroke="#155bfa"]');
+      if(day===2&&width===390){await page.waitForSelector('.leaflet-tile-loaded',{state:'attached'});await shot('road')}
       await page.click('#fit');await page.click('#show3d');
       await page.waitForSelector('#world canvas');
     }
