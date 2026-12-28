@@ -1,0 +1,24 @@
+name: Andong map checks
+on:
+  push:
+    branches: [andong-map-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate the driving legs
+        if: hashFiles('andong/app.js') == ''
+        run: node andong/check-roads.mjs
+      - name: Check travel guide
+        if: hashFiles('andong/app.js') != ''
+        run: |
+          cd andong
+          npm install --prefix ../checks playwright@1.57.0 --no-audit --ignore-scripts
+          python3 -m http.server 8090 --bind 127.0.0.1 &
+          node ../checks/test.mjs
