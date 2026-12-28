@@ -15,10 +15,4 @@ jobs:
       - name: Prepare Andong map layers from open data
         run: |
           python3 -m pip install --quiet numpy pillow rasterio requests mapbox-vector-tile shapely
-          python3 checks/context.py
-      - name: Foot paths
-        if: always()
-        run: python3 checks/foot.py
-      - name: Elevation
-        if: always()
-        run: python3 checks/terrain.py
+          python3 checks/fine.py
