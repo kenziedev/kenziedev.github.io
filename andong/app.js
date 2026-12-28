@@ -20,15 +20,21 @@ const icons={
 };
 const icon=id=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[id]+'"/></svg>';
 document.querySelectorAll('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i));
-const mobile=()=>matchMedia('(max-width:760px)').matches;
+const mobile=()=>matchMedia('(max-width:760px), (max-width:1100px) and (max-height:520px)').matches;
 const total=d=>days[d].reduce((a,s)=>a+(s.road?.km||0),0).toFixed(1);
 const time=min=>min<60?min+'분':Math.floor(min/60)+'시간'+(min%60?' '+min%60+'분':'');
 const travel=s=>s.walk||(!s.road?'출발 지점':s.id==='aden'||s.kind==='귀가'?'약 3시간 30분':'약 '+time(s.road.min));
 const leg=s=>s.road?s.road.km.toFixed(1)+' km · '+travel(s):travel(s);
 const current=()=>days[day][pos],encode=encodeURIComponent;
-const hash=/^#d([123])-s([1-7])(-road)?$/.exec(location.hash);
-let day=hash?+hash[1]-1:0,pos=hash?Math.min(+hash[2],days[day].length)-1:1;
-let mapMode=!!hash?.[3],engine,playing=false,timer,idToast,webglFailed=false;
+let day=0,pos=1,mapMode=false,engine,playing=false,timer,idToast,webglFailed=false;
+function openSharedStop(){
+  const hash=/^#d([123])-s([1-7])(-road)?$/.exec(location.hash);
+  const d=hash?Number(hash[1])-1:0;
+  const i=hash?Math.min(Number(hash[2]),days[d].length)-1:1;
+  if($('modal').open)$('modal').close();
+  mapMode=webglFailed||!!hash?.[3];
+  selectDay(d,i);
+}
 let geo,paths,extent,focusBounds;
 const api={days,world:$('world'),pins:$('pins'),needle:$('needle'),margins,stop,fail};
 function margins(){
@@ -135,7 +141,7 @@ function details(help){
     ${!help&&phone?'<a class="inline" href="tel:'+phone+'">'+icon('phone')+phone+'</a>':''}
     <div class="routeInfo"><small>${start} → ${target.label}</small><strong>${leg(target)}</strong>
     <p>${p.name}<br>${p.addr}</p>${note?'<p class="note">'+note+'</p>':''}</div>
-    <div class="pair"><button id="copyDest">${icon('copy')}주소 복사</button><a target="_blank" rel="noopener" href="${naver(target.place)}">네이버 지도 ${icon('external')}</a></div>
+    <div class="pair"><button id="copyDest">${icon('copy')}주소 복사</button><a target="_blank" rel="noopener" href="${naver(p)}">네이버 지도 ${icon('external')}</a></div>
     <div class="pair"><a href="${kakao(p)}" target="_blank" rel="noopener">카카오맵 ${icon('external')}</a><a class="primary" href="${tmUrl(p)}">${icon('arrow')}T맵 열기</a></div>
     ${help?'<button class="inline" id="copyLink">이 일정 링크 복사</button>':''}`);
   $('copyDest').onclick=()=>{copy(p.addr,'목적지 주소를 복사했어요');$('copyDest').textContent='복사 완료'};
@@ -213,7 +219,12 @@ function geoFit(all){
   if(!geo||!mapMode)return;
   const m=margins();
   geo.invalidateSize({pan:false});
-  geo.fitBounds(all?extent:focusBounds,{animate:false,maxZoom:16,paddingTopLeft:[m.left+38,m.top+54],paddingBottomRight:[m.right+24,m.bottom+32]});
+  // Keep the active route on screen even when the browser toolbar reduces the map height.
+  const height=geo.getSize().y, top=m.top+54, bottom=m.bottom+32;
+  const factor=Math.max(0,Math.min(1,(height-96)/(top+bottom)));
+  geo.fitBounds(all?extent:focusBounds,{animate:false,maxZoom:16,
+    paddingTopLeft:[m.left+38,Math.floor(top*factor)],
+    paddingBottomRight:[m.right+24,Math.floor(bottom*factor)]});
 }
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)selectDay(+b.dataset.d)};
 $('pins').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pickPin(+b.dataset.n)};
@@ -239,7 +250,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.addEventListener('resize',()=>{if(!mobile())setList(false);if(mapMode)geoFit(false);else engine?.resize()});
-showDay();pick(pos,false,false);
+window.addEventListener('hashchange',openSharedStop);
+openSharedStop();
 import('./scene.js').then(({start3d})=>{
   engine=start3d(api);$('loading').hidden=true;if(!mapMode)engine.show(day,pos,false);
 }).catch(e=>{console.error(e);fail()});

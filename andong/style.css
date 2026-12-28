@@ -160,7 +160,7 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  .mapPin span{width:30px;height:30px;font-size:14px}
  .road #guide{bottom:32px}
 }
-@media(max-width:760px){
+@media(max-width:760px), (max-width:1100px) and (max-height:520px){
  :root{--gap:12px;--head:calc(119px + env(safe-area-inset-top));--foot:calc(182px + env(safe-area-inset-bottom))}
  main{background:white}
  #panel{inset:0 0 auto 0;width:100%;padding:calc(12px + env(safe-area-inset-top)) 0 0;height:var(--head);border-radius:0 0 19px 19px;box-shadow:0 4px 18px #254a7614}
@@ -241,7 +241,7 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  dialog section{padding:24px 17px}
  .pair>*{font-size:13px}
 }
-@media(min-width:761px) and (max-height:560px){
+@media(min-width:761px) and (min-height:521px) and (max-height:560px), (min-width:1101px) and (max-height:520px){
  :root{--sidebar:245px;--gap:9px}
  #panel{padding-top:9px}
  header{padding-left:14px}
@@ -274,5 +274,63 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  .entry{min-height:51px;gap:7px;padding-inline:10px}
  .entry strong{font-size:13.5px}
  .entry:not(:last-child):after{left:23px}
+}
+/* Leave the full height to the map on a landscape phone. */
+@media(min-width:510px) and (max-width:1100px) and (max-height:520px){
+ :root{--rail:calc(clamp(233px,34vw,292px) + env(safe-area-inset-left));--head:108px}
+ #stage{inset:0 env(safe-area-inset-right) 0 var(--rail)}
+ #panel,#detail{width:var(--rail);border-radius:0;box-shadow:none;padding-left:env(safe-area-inset-left)}
+ #panel{height:var(--head);padding-top:9px}
+ header{gap:6px;padding:0 10px}
+ header img{width:29px;height:29px}
+ h1{font-size:16px}
+ header p{font-size:10px;white-space:nowrap;letter-spacing:-.025em}
+ #fold{font-size:11px;padding:0 7px;height:32px}
+ #fold .ico{width:12px;margin-left:1px}
+ #days{margin:9px 9px 0;padding-bottom:9px;border-bottom:1px solid var(--line)}
+ #days button{flex-direction:column;gap:0;height:43px;font-size:13px}
+ #days button span{font-size:10px}
+ .openlist #panel{height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+ .listtop{padding:7px 12px}
+ .listtop h2{font-size:15px}
+ #summary{min-height:35px;padding:0 10px;font-size:12px}
+ #summary b{font-size:14px}
+ .entry{height:51px;gap:9px;padding:0 8px}
+ #list{padding-inline:4px}
+ .entry strong{font-size:13px}
+ .entry:not(:last-child):after{left:21px}
+ #detail{inset:var(--head) auto 0 0;min-height:0;padding:8px 10px max(10px,env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:stretch;gap:7px;overflow:auto}
+ .detailMain{min-height:0;overflow:auto;flex:1}
+ .caption,.caption em{font-size:11px;gap:2px}
+ .caption b{font-size:13px}
+ .caption span{margin:0 3px}
+ .title{font-size:18px;margin:8px 0 5px}
+ #detail p{font-size:13px;line-height:1.4}
+ .address{font-size:11px;margin-top:7px}
+ .address .ico{flex-shrink:0}
+ .actions{gap:8px;margin:0;flex-direction:column}
+ .pager{width:100%}
+ .pager span{font-size:13px}
+ .pager button{height:32px;width:43px}
+ #tmap{height:38px;font-size:14px}
+ .hud{inset:9px 9px auto 9px}
+ .square{width:33px;height:33px}
+ .switch button{padding:0 8px;height:26px}
+ .controls{right:8px;gap:5px}
+ #guide,.road #guide{bottom:max(8px,env(safe-area-inset-bottom));left:8px}
+ #geo .leaflet-control{margin-bottom:4px}
+}
+@media(min-width:510px) and (max-width:765px) and (max-height:520px){
+ header img,.caption .ico{display:none}
+ .caption{letter-spacing:-.025em}
+}
+@media(min-width:510px) and (max-width:1100px) and (max-height:360px){
+ :root{--head:99px}
+ .title{margin:4px 0;font-size:16px}
+ #detail p{font-size:12px}
+ .actions{flex-direction:row;gap:6px}
+ .pager{width:105px;flex-shrink:0}
+ .pager button{width:30px}
+ #tmap{font-size:12px;gap:2px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
