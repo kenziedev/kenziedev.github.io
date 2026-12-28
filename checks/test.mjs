@@ -27,12 +27,14 @@ try{
         document.querySelector('#tmap').click();
         const link=new URL(document.querySelector('#modal .primary').href);
         const params=link.searchParams,p=days[day][i||1].nav;
+        const naver=decodeURIComponent(document.querySelector('#modal [href*="map.naver.com"]').href);
+        const kakao=decodeURIComponent(document.querySelector('#modal [href*="map.kakao.com"]').href);
         document.querySelector('.x').click();
-        return link.protocol==='tmap:' && link.host==='route' && params.get('goalname')===p.name && Number(params.get('goalx'))===p.lng && Number(params.get('goaly'))===p.lat
+        return naver.endsWith(p.addr)&&kakao.endsWith(p.lat+','+p.lng)&&link.protocol==='tmap:' && link.host==='route' && params.get('goalname')===p.name && Number(params.get('goalx'))===p.lng && Number(params.get('goaly'))===p.lat
           && p.lat>36 && p.lat<38 && p.lng>126 && p.lng<130 && document.querySelector('#more strong').textContent===s.title;
       });
     },d);
-    console.log('TMAP verified',checked.filter(Boolean).length,'/',c);
+    console.log('TMAP / NAVER / Kakao verified',checked.filter(Boolean).length,'/',c);
     assert.equal(checked.filter(Boolean).length,c);
   }
   await page.click('#list [data-n="1"]');
@@ -51,6 +53,29 @@ try{
   await page.click('#tmap');
   assert(decodeURIComponent(await page.locator('#modal .primary').getAttribute('href')).includes('개포상록스타힐스'));
   console.log('Verified 3D, routing, hanji, mobile home navigation');
+  const go=async (fragment, title, road)=>{
+    await page.evaluate(h=>location.hash=h,fragment);
+    await page.waitForFunction(([title,road])=>document.querySelector('#more strong').textContent.includes(title)&&
+      document.querySelector('#showRoad').getAttribute('aria-pressed')===String(road)&&!document.querySelector('#modal').open,[title,road]);
+  };
+  await go('#d1-s5-road','맘모스베이커리',true);
+  await page.click('#tmap');
+  assert(decodeURIComponent(await page.getAttribute('#modal [href*="map.naver.com"]','href')).endsWith('퇴계로 66'));
+  await go('#d3-s2','안동한지',false);
+  await go('#d1-s2-road','아덴',true);
+  console.log('PASS: same-tab shared 3D + road links and parking destination');
+  for(const [width,height] of [[667,375],[844,390],[568,320]]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(()=>{const stage=document.querySelector('#stage').getBoundingClientRect();
+      const route=document.querySelector('#geo path[stroke="#155bfa"]').getBoundingClientRect();
+      return stage.height===innerHeight&&stage.x>200&&route.width>30&&route.height>30&&
+      route.left>stage.left&&route.right<stage.right&&route.top>stage.top&&route.bottom<stage.bottom});
+    console.log('LANDSCAPE',width,height,'PASS');
+  }
+  await page.click('#show3d');
+  await page.click('#fold');
+  await page.click('#list [data-n="3"]');
+  assert((await page.locator('#more').innerText()).includes('월영열차'));
   assert.equal(errors.length,0);
 
 } finally {await browser.close()}
