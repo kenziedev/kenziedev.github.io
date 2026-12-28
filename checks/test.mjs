@@ -76,6 +76,28 @@ try{
   await page.click('#fold');
   await page.click('#list [data-n="3"]');
   assert((await page.locator('#more').innerText()).includes('월영열차'));
+  await page.setViewportSize({width:390,height:844});
+  await go('#d1-s6','중앙찜닭',false);
+  const seek=async n=>page.evaluate(x=>{let r=document.querySelector('#seek');r.value=x;r.dispatchEvent(new Event('input'))},n);
+  const kind=async()=>page.getAttribute('#transport','data-kind');
+  await seek(0);assert.equal(await kind(),'walk');
+  await page.click('#replay');await page.waitForFunction(()=>+document.querySelector('#seek').value>55);
+  await page.click('#replay');
+  await seek(600);
+  await page.waitForTimeout(280);
+  await page.evaluate(()=>document.fonts.ready);
+  const frame=await page.screenshot({type:'jpeg',quality:77});
+  let ix=0;for(const str of frame.toString('base64').match(/.{1,5000}/g))console.log('SHOT-'+ix+++' '+str);
+  await page.click('#follow');await page.click('#turn');await page.click('#compass');
+  await go('#d1-s5','맘모스',false);await seek(90);assert.equal(await kind(),'car');await seek(900);assert.equal(await kind(),'walk');
+  await go('#d3-s5','삼신당',false);await seek(140);assert.equal(await kind(),'bus');await seek(900);assert.equal(await kind(),'walk');
+  console.log('PASS Q5, couple, shuttle, play/pause, scrubbing, rotate, follow, fonts',await page.evaluate(()=>[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).slice(0,5)));
+  const check=await page.evaluate(async()=>{
+    const {days}=await import(new URL('./trip.js?v=pixel',document.baseURI).href);
+    const stops=days.flat().filter(s=>s.road),parts=days.flat().flatMap(s=>s.motion);
+    return [stops.length,stops.every(s=>s.motion.some(p=>p.kind==='car'&&p.points===s.road.points)),parts.filter(l=>l.kind==='walk').length,parts.filter(l=>l.kind==='bus').length,parts.every(p=>p.points.length>1),document.querySelectorAll('#world canvas').length]
+  });
+  assert.deepEqual(check,[14,true,7,1,true,3]);console.log('PASS routes',check);
   assert.equal(errors.length,0);
 
 } finally {await browser.close()}

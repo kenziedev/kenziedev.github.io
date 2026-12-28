@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e6f2fa">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>안동 겨울여행 · 2박 3일 여행 지도</title>
-<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<title>안동 겨울여행 · 도트 로드트립</title>
+<link rel="icon" href="./mark.svg?v=pixel" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="./style.css">
-<link rel="modulepreload" href="./scene.js">
+<link rel="stylesheet" href="./style.css?v=pixel">
+<link rel="modulepreload" href="./scene.js?v=pixel">
 </head>
 <body>
 <main>
@@ -19,24 +19,35 @@
     <div class="hud">
       <div class="switch glass" aria-label="지도 유형">
         <button id="show3d" aria-pressed="true"><i data-i="cube"></i>3D 지도</button>
-        <button id="showRoad" aria-pressed="false"><i data-i="map"></i>실제 경로</button>
+        <button id="showRoad" aria-pressed="false"><i data-i="map"></i>일반 지도</button>
       </div>
       <button class="glass square" id="share" aria-label="여행 일정 공유" title="일정 공유"><i data-i="share"></i></button>
     </div>
+    <div id="scope" class="glass" aria-label="지도 범위">
+      <button data-scope="area" aria-pressed="true">안동권</button><button data-scope="leg">이 구간</button><button data-scope="day">하루 전체</button>
+    </div>
+    <div id="transport" class="glass">
+      <button id="replay" aria-label="구간 재생"><i data-i="play"></i></button>
+      <output id="readout" for="seek">Q5</output>
+      <input id="seek" type="range" aria-label="이동 구간 탐색" min="0" max="1000" step="1" value="0">
+      <button id="follow" aria-pressed="false">따라가기</button>
+    </div>
     <div class="controls">
       <button id="compass" class="glass square" aria-label="지도 회전 초기화" title="지도 방향 초기화"><svg viewBox="0 0 32 32" id="needle"><path fill="#f05659" d="M16 1 9 19l7-4 7 4z"/><path fill="#62768e" d="m16 31-7-12 7-4 7 4z"/></svg></button>
+      <button class="glass square" id="turn" aria-label="지도 45도 회전" title="지도 45도 회전"><svg class="ico" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0-3 9M21 4v6h-6"/></svg></button>
       <div class="glass scale">
         <button id="zoomIn" class="square" aria-label="지도 확대" title="확대"><i data-i="plus"></i></button>
         <button id="zoomOut" class="square" aria-label="지도 축소" title="축소"><i data-i="minus"></i></button>
       </div>
       <button id="fit" class="glass square" aria-label="전체 동선 보기" title="전체 동선 보기"><i data-i="fit"></i></button>
     </div>
-    <button id="guide" title="지도 사용법" aria-label="지도 사용법"><i data-i="info"></i><span>동선도 · 실제 축척과 다름</span></button>
-    <div id="loading">안동 지도를 펼치고 있어요</div>
+    <button id="guide" title="지도 사용법" aria-label="지도 사용법"><i data-i="info"></i><span>조작법 · 출처</span></button>
+    <div id="copyright"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a></div>
+    <div id="loading">눈 덮인 안동으로 가는 중…</div>
   </section>
   <aside class="glass" id="panel" aria-label="일정표">
     <header>
-      <img src="./mark.svg" alt="" width="50" height="50">
+      <img src="./mark.svg?v=pixel" alt="" width="50" height="50">
       <div><h1>안동 겨울여행</h1><p>2026. 12. 31 — 2027. 01. 02</p></div>
       <button class="square" id="fold" aria-expanded="false" aria-label="일정표 열기"><i data-i="up"></i></button>
     </header>
@@ -52,6 +63,6 @@
 <div id="toast" role="status"></div>
 <noscript>여행 지도는 자바스크립트를 켜야 볼 수 있어요.</noscript>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=pixel"></script>
 </body>
 </html>
