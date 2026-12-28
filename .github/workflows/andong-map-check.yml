@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Prepare Andong map layers from open data
+      - name: Check road and foot access to Hahoe Village from mapped bus stop
         run: |
-          python3 -m pip install --quiet numpy pillow rasterio requests mapbox-vector-tile shapely
-          python3 checks/fine.py
+          python3 -m pip install --quiet requests
+          python3 checks/foot.py
