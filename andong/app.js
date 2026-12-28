@@ -1,4 +1,4 @@
-import {days,dates,tel} from './trip.js';
+import {days,dates,tel} from './trip.js?v=pixel';
 const $=id=>document.getElementById(id);
 const icons={
  cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
@@ -26,20 +26,21 @@ const time=min=>min<60?min+'분':Math.floor(min/60)+'시간'+(min%60?' '+min%60+
 const travel=s=>s.walk||(!s.road?'출발 지점':s.id==='aden'||s.kind==='귀가'?'약 3시간 30분':'약 '+time(s.road.min));
 const leg=s=>s.road?s.road.km.toFixed(1)+' km · '+travel(s):travel(s);
 const current=()=>days[day][pos],encode=encodeURIComponent;
-let day=0,pos=1,mapMode=false,engine,playing=false,timer,idToast,webglFailed=false;
+let initialArea=!location.hash,day=0,pos=1,mapMode=false,engine,playing=false,timer,idToast,webglFailed=false;
 function openSharedStop(){
   const hash=/^#d([123])-s([1-7])(-road)?$/.exec(location.hash);
   const d=hash?Number(hash[1])-1:0;
   const i=hash?Math.min(Number(hash[2]),days[d].length)-1:1;
   if($('modal').open)$('modal').close();
   mapMode=webglFailed||!!hash?.[3];
-  selectDay(d,i);
+  initialArea=!hash;selectDay(d,i,initialArea);
 }
 let geo,paths,extent,focusBounds;
-const api={days,world:$('world'),pins:$('pins'),needle:$('needle'),margins,stop,fail};
+const api={days,world:$('world'),pins:$('pins'),needle:$('needle'),margins,stop,fail,pick:pickPin,cluster,details:()=>details(false),done:advanceDay,toast};
 function margins(){
-  if(mobile())return {left:12,right:39,top:72,bottom:34};
-  return {left:$('panel').getBoundingClientRect().right+10,right:70,top:119,bottom:$('detail').offsetHeight+50}
+  document.documentElement.style.setProperty('--sheet',$('detail').offsetHeight+'px');
+  if(mobile())return {left:9,right:42,top:mapMode?72:100,bottom:mapMode?34:90};
+  return {left:$('panel').getBoundingClientRect().right+10,right:74,top:mapMode?119:93,bottom:$('detail').offsetHeight+(mapMode?50:109)}
 }
 function toast(s){
   $('toast').textContent=s;$('toast').classList.add('open');clearTimeout(idToast);
@@ -75,14 +76,28 @@ function updatePlay(){
   $('share').innerHTML=icon(playing?'pause':'share');
   $('share').setAttribute('aria-label',playing?'일시정지':'여행 일정 공유')
 }
-function stop(){clearTimeout(timer);playing=false;updatePlay()}
+function stop(){clearTimeout(timer);playing=false;engine?.pause();updatePlay()}
+function advanceDay(){
+  if(!playing)return;
+  if(pos===days[day].length-1){stop();return}
+  timer=setTimeout(()=>pick(pos+1,true),600);
+}
 function play(){
   if(playing){stop();return}
   setList(false);playing=true;updatePlay();
+  if(!mapMode&&engine){pick(1,true);return}
   const next=()=>{if(pos===days[day].length-1)return stop();pick(pos+1,true);timer=setTimeout(next,3300)};
   pick(0,true);timer=setTimeout(next,1400);
 }
+function cluster(indices){
+  dialog('<div class="kicker">'+(day+1)+'일차</div><h2>가까운 장소</h2><div id="nearby">'+indices.slice().sort((a,b)=>a-b).map(i=>{
+    const s=days[day][i];
+    return '<button data-stop="'+i+'"><b>'+(i+1)+'</b><span>'+s.time+' '+s.title+'</span>'+icon('next')+'</button>'
+  }).join('')+'</div>');
+  $('nearby').onclick=e=>{const b=e.target.closest('[data-stop]');if(!b)return;$('modal').close();pick(+b.dataset.stop)}
+}
 function pickPin(i){
+  if(!mapMode&&i===pos&&!(day===1&&days[day][i].id==='hotel')){details(false);return}
   if(day===1 && days[day][i].id==='hotel'){
     pick(pos===6?0:pos===0||pos>=4?6:0);
   }else pick(i);
@@ -147,8 +162,8 @@ function details(help){
   $('copyDest').onclick=()=>{copy(p.addr,'목적지 주소를 복사했어요');$('copyDest').textContent='복사 완료'};
   if(help)$('copyLink').onclick=()=>{copy(location.href,'링크를 복사했어요');$('copyLink').textContent='링크 복사 완료'}
 }
-function pick(i,auto=false,animate=true){
-  if(!auto)stop();
+function pick(i,auto=false,animate=true,area=false){
+  initialArea=area;if(!auto)stop();
   if(i<0||i>=days[day].length)return;
   pos=i;
   document.querySelectorAll('.entry').forEach((el,n)=>{
@@ -159,10 +174,10 @@ function pick(i,auto=false,animate=true){
   document.body.classList.toggle('road',mapMode);
   $('geo').hidden=!mapMode;
   if(mapMode){engine?.hide();drawGeo()}
-  else engine?.show(day,pos,animate);
+  else engine?.show(day,pos,animate,area);
   history.replaceState(null,'','#d'+(day+1)+'-s'+(pos+1)+(mapMode?'-road':''));
 }
-function selectDay(d,i=d===0?1:0){day=d;showDay();pick(i,false,false)}
+function selectDay(d,i=d===0?1:0,area=true){day=d;showDay();pick(i,false,false,area)}
 function step(n){
   const i=pos+n;
   if(i<0&&day>0)selectDay(day-1,days[day-1].length-1);
@@ -191,14 +206,16 @@ function drawGeo(){
   const stops=days[day];extent=L.latLngBounds();focusBounds=null;
   function segment(s,j,active){
     if(!j)return;
-    const a=stops[j-1];
-    const pts=s.road?.points||[point(a.place),point(s.place)];
     const link=()=>pick(j);
-    const paint=active?'#155bfa':'#749bea';
-    L.polyline(pts,{weight:active?9:7,color:'#fff',opacity:.92}).on('click',link).addTo(paths);
-    L.polyline(pts,{weight:active?6:4,color:paint,dashArray:s.walk?'4 8':undefined,opacity:active?1:.86}).on('click',link).addTo(paths);
-    if(active)focusBounds=L.latLngBounds(pts).extend(point(s.place)).extend(point(s.nav));
-    extent.extend(L.latLngBounds(pts))
+    if(active)focusBounds=L.latLngBounds([point(s.place),point(s.nav),point(stops[j-1].place)]);
+    for(const {points:pts,kind} of s.motion){
+      const paint=active?'#155bfa':'#749bea';
+      const dashArray=kind==='walk'?'3 7':kind==='bus'?'12 6':undefined;
+      L.polyline(pts,{weight:active?9:7,color:'#fff',opacity:.92}).on('click',link).addTo(paths);
+      L.polyline(pts,{weight:active?6:4,color:paint,dashArray,opacity:active?1:.86}).on('click',link).addTo(paths);
+      const segment=L.latLngBounds(pts);if(active)focusBounds.extend(segment);
+      extent.extend(segment);
+    }
   }
   const active=pos||1;
   stops.forEach((s,j)=>{if(j!==active)segment(s,j,false)});
@@ -227,16 +244,21 @@ function geoFit(all){
     paddingBottomRight:[m.right+24,Math.floor(bottom*factor)]});
 }
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)selectDay(+b.dataset.d)};
-$('pins').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pickPin(+b.dataset.n)};
+$('pins').onclick=e=>{const b=e.target.closest('[data-n]');if(b)engine?.choose(+b.dataset.n)};
 $('list').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pick(+b.dataset.n)};
 $('play').onclick=play;$('fold').onclick=()=>{stop();setList(!document.body.classList.contains('openlist'))};
 $('shade').onclick=()=>setList(false);
 $('show3d').onclick=()=>typeChange(false);$('showRoad').onclick=()=>typeChange(true);
 $('compass').onclick=()=>engine?.orient();
+$('turn').onclick=()=>engine?.turn();
+$('scope').onclick=e=>{const b=e.target.closest('[data-scope]');if(b){stop();engine?.scope(b.dataset.scope)}};
+$('replay').onclick=()=>{if(playing)stop();else engine?.toggle()};
+$('seek').oninput=()=>{if(playing)stop();engine?.seek(Number($('seek').value)/1000)};
+$('follow').onclick=()=>engine?.follow();
 $('zoomIn').onclick=()=>mapMode?geo?.zoomIn():engine?.scale(1);
 $('zoomOut').onclick=()=>mapMode?geo?.zoomOut():engine?.scale(-1);
 $('fit').onclick=()=>{stop();mapMode?geoFit(true):engine?.reset()};
-$('guide').onclick=()=>dialog('<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>일정이나 지도 번호를 누르면 그 장소까지의 구간이 강조돼요. 아래 장소 이름을 누르면 방문 팁, 예약 링크와 길안내가 보여요.</p><p>3D 지도는 이동 순서를 보여 주는 그림이에요. 드래그로 회전하고 두 손가락이나 휠로 확대하세요. 확대한 뒤에는 드래그로 이동해요.</p><p>실제 경로에서는 선택한 구간의 도로를 볼 수 있어요. 모서리 네 개 모양 버튼을 누르면 하루 전체가 보여요. 점선은 걷거나 셔틀로 이동하는 구간을 단순하게 이은 선이에요.</p><p>경로와 거리는 OpenStreetMap과 OSRM 기준 예상치예요. 실시간 교통과 주차 시간은 포함하지 않아요. 운전 전에는 T맵에서 최종 목적지를 확인하세요.</p>');
+$('guide').onclick=()=>dialog(`<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>일정이나 건물을 누르면 그 구간의 도로를 따라 이동해요. 선택된 핀을 한 번 더 누르면 장소 정보와 길안내가 열려요.</p><p>드래그로 지도를 옮기고 두 손가락이나 휠로 확대하세요. 회전 버튼으로 방향을 바꾸고 나침반으로 북쪽을 맞출 수 있어요.</p><p>검은색 Q5나 두 사람을 누르면 재생하거나 멈춰요. 재생 막대를 밀어 원하는 위치로 이동해요. 따라가기를 누르면 움직이는 차나 두 사람을 중심으로 지도가 확대돼요. 안동권은 서울 장거리 구간을 화면 밖으로 두고, 하루 전체는 모든 구간을 보여 줘요.</p><p>주황 실선은 자동차, 분홍 점선은 도보, 보라색 긴 점선은 하회마을 셔틀의 예상 접근로예요. 파란 선은 같은 날 다른 구간입니다. 주차장부터는 보행로로 이어집니다.</p><p>좌표와 도로는 같은 지리 데이터로 그려요. 지형 높이는 과장했으며 나무와 일반 건물은 장식이에요. 장소 모형과 차량 크기, 재생 속도는 보기 좋게 조절했어요. 경로는 OSRM 예상치로 실제 T맵 안내, 셔틀 운행 및 현장 상황과 다를 수 있어요.</p><h3>지도 자료</h3><p class="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://project-osrm.org/">OSRM</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a><br><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://esa-worldcover.org/">ESA WorldCover 2021 v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)<br>지형 및 수면 자료는 격자에 맞춰 단순화했습니다.</p>`);
 $('share').onclick=async()=>{
   if(playing)return stop();
   if(navigator.share&&mobile()){try{await navigator.share({title:document.title,url:location.href});return}catch(e){if(e.name==='AbortError')return}}
@@ -252,6 +274,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.addEventListener('resize',()=>{if(!mobile())setList(false);if(mapMode)geoFit(false);else engine?.resize()});
 window.addEventListener('hashchange',openSharedStop);
 openSharedStop();
-import('./scene.js').then(({start3d})=>{
-  engine=start3d(api);$('loading').hidden=true;if(!mapMode)engine.show(day,pos,false);
+import('./scene.js?v=pixel').then(async({start3d})=>{
+  engine=await start3d(api);$('loading').hidden=true;if(!mapMode)engine.show(day,pos,false,initialArea);
 }).catch(e=>{console.error(e);fail()});
