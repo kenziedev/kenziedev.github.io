@@ -193,9 +193,12 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  .title{font-size:21px;margin:6px 0 4px}
  #detail p{font-size:13.5px;line-height:1.35}
  .address{margin-top:6px;font-size:12px}
- .actions{flex-flow:row;gap:18px;margin-top:8px}
- .pager{width:133px;gap:4px}
- .pager button{width:40px;height:40px}
+ .actions{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:16px;margin-top:8px}
+ .pager{width:auto;gap:5px}
+ .pager span{white-space:nowrap;font-variant-numeric:tabular-nums;min-width:3em;text-align:center;line-height:1.2}
+ .pager button{display:grid;place-items:center;flex:none;width:44px;height:44px;box-shadow:0 3px 0 #b1becf}
+ .pager button:enabled:active{transform:translateY(2px);box-shadow:0 1px 0 #b1becf}
+ #tmap{height:44px;white-space:nowrap}
  .primary{height:43px}
  .caption{font-size:12px}
  .caption b{font-size:14px}
@@ -236,8 +239,8 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  #days button span{font-size:10px}
  header{padding:0 11px;gap:7px}
  .actions{gap:10px}
- .pager{width:123px}
- .pager button{width:35px;height:35px}
+ .pager{gap:3px}
+ .pager span{font-size:14px}
  .primary{font-size:14px}
  dialog section{padding:24px 17px}
  .pair>*{font-size:13px}
@@ -309,7 +312,7 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  #detail p{font-size:13px;line-height:1.4}
  .address{font-size:11px;margin-top:7px}
  .address .ico{flex-shrink:0}
- .actions{gap:8px;margin:0;flex-direction:column}
+ .actions{display:flex;gap:8px;margin:0;flex-direction:column}
  .pager{width:100%}
  .pager span{font-size:13px}
  .pager button{height:32px;width:43px}
@@ -329,10 +332,11 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  :root{--head:99px}
  .title{margin:4px 0;font-size:16px}
  #detail p{font-size:12px}
- .actions{flex-direction:row;gap:6px}
- .pager{width:105px;flex-shrink:0}
- .pager button{width:30px}
- #tmap{font-size:12px;gap:2px}
+ .actions{display:grid;gap:6px}
+ .pager{width:auto;gap:3px}
+ .pager button{width:32px;height:36px}
+ #tmap{height:36px;font-size:12px;gap:2px}
+ #tmap .ico{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
