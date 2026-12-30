@@ -1,6 +1,6 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 import {atlas,landscape,model,cap,mix,xy,point} from './village.js?v=pixel';
-import {landmark,walker,vehicle} from './icons3d.js';
+import {landmark,walker,vehicle} from './icons3d.js?v=plan3';
 
 const $=s=>document.getElementById(s), TAU=2*Math.PI;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
@@ -41,12 +41,14 @@ function renderLayer(parent,alpha){
 }
 export async function start3d(api){
  const data=await atlas(),{days,world,pins,needle}=api;
- const journeys=days.map(d=>d.map(journey)),positions=days.map(d=>d.map(s=>point(s.place)));
+ let journeys,positions;
+ function refresh(){journeys=days.map(d=>d.map(journey));positions=days.map(d=>d.map(s=>point(s.place)))}
+ refresh();
  const land=renderLayer(world,false),ink=document.createElement('canvas');world.append(ink);
  const pen=ink.getContext('2d'),front=renderLayer(world,true);
  const cam=new T.OrthographicCamera(-1,1,1,-1,.1,3500),terrainScene=new T.Scene(),top=new T.Scene();
  const models=new Map();
- function getIcon(id){if(!models.has(id))models.set(id,model(box=>landmark(id,box)));return models.get(id)}
+ function getIcon(id,i){const key=id+'-'+i;if(!models.has(key))models.set(key,model(box=>landmark(id,box)));return models.get(key)}
  const suv=model(vehicle),shuttle=model(bus),couple=[-1,-.5,0,.5,1].map(phase=>model(box=>walker(box,phase)));
  const shade=new T.Mesh(new T.CircleGeometry(1,12),new T.MeshBasicMaterial({color:0x172b50,transparent:true,opacity:.23,depthWrite:false}));
  shade.rotation.x=-Math.PI/2;
@@ -59,7 +61,7 @@ export async function start3d(api){
  let progress=0,running=false,following=false,auto=false,anim=0,previous=0,tween=null,changed=true,part=null,traveller,preview=false,first=false;
  const xyScreen=([x,z])=>[ox+scale*((x-cx)*cos-(z-cz)*sin),oy+scale*slope*((x-cx)*sin+(z-cz)*cos)];
  const invert=(x,z)=>[cx+((x-ox)*cos+(z-oy)*sin/slope)/scale,cz+((z-oy)*cos/slope-(x-ox)*sin)/scale];
- const active=()=>Math.max(1,sel);
+ const active=()=>days[day].length===1?0:Math.max(1,sel);
  function resizeBuffers(){
   const m=api.margins();
   w=world.clientWidth;h=world.clientHeight;small=w<=760;
@@ -84,6 +86,7 @@ export async function start3d(api){
      if(mode==='day'||(mode==='area'?s.id!=='home':i===active()||i===active()-1))p.push(positions[day][i]);
     });
    }
+   if(!p.length)p.push(positions[day][sel]);
    const c=Math.cos(angle),s=Math.sin(angle);
    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
    for(const [x,z] of p){
@@ -91,7 +94,7 @@ export async function start3d(api){
      x0=Math.min(x0,a);x1=Math.max(x1,a);z0=Math.min(z0,b);z1=Math.max(z1,b)
    }
    const x=(x0+x1)/2,z=(z0+z1)/2,px=Math.min(roomW*.34,small?81:132),py=Math.min(roomH*.49,small?138:162);
-   const k=cap(Math.min((roomW-px)/Math.max(.09,x1-x0),(roomH-py)/Math.max(.09,(z1-z0)*slope)),.45,3400);
+   const k=cap(Math.min((roomW-px)/Math.max(.09,x1-x0),(roomH-py)/Math.max(.09,(z1-z0)*slope)),.45,p.length===1?600:3400);
    return {x:x*c+z*s,z:z*c-x*s,k};
  }
  function focus(f,animate=false){
@@ -145,13 +148,13 @@ export async function start3d(api){
   hitLines=[];
   const draw=(l,on,i)=>{
     const thick=(small?8:11)*(on?1:.62),foot=l.kind==='walk',transfer=l.kind==='bus';
-    const main=on?(foot?'#fb4779':transfer?'#8950e9':'#ff762c'):'#397cd8';
-    const dash=foot?[1,9]:transfer?[13,7]:[];
+    const main=l.estimated?'#9b4561':on?(foot?'#fb4779':transfer?'#8950e9':'#ff762c'):'#397cd8';
+    const dash=l.estimated?[2,11]:foot?[1,9]:transfer?[13,7]:[];
     const size=foot?thick*.75:thick;
     stroke(l.path,'rgba(25,50,83,.34)',size+6,dash);
     stroke(l.path,'#fffdf0',size+3.6,dash);
     stroke(l.path,main,size,dash);
-    if(!foot&&!transfer)stroke(l.path,on?'#ffe895':'#d3ecff',on?2.8:1.6,on?[9,10]:[2,10]);
+    if(!foot&&!transfer&&!l.estimated)stroke(l.path,on?'#ffe895':'#d3ecff',on?2.8:1.6,on?[9,10]:[2,10]);
     hitLines.push([l,i])
   };
   journeys[day].forEach((j,i)=>{if(i!==active())for(const l of j.parts)draw(l,false,i)});
@@ -172,7 +175,7 @@ export async function start3d(api){
     const close=seen.filter(p=>Math.abs(p.x-x)<(small?56:78)&&Math.abs(p.y-y)<(small?69:80)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
     if(close){close.group.push(i);continue}
     const size=(small?25:35)*(i===sel?1.22:1);
-    const m=getIcon(s.id);if(!m.parent)top.add(m);m.visible=true;m.rotation.y=angle+.40;
+    const m=getIcon(s.model||s.id,i);if(!m.parent)top.add(m);m.visible=true;m.rotation.y=angle+.40;
     m.position.set(q[0],.25/scale,q[1]);m.scale.setScalar(size/scale);
     pen.fillStyle='#1b335443';pen.beginPath();pen.ellipse(x+2,y+3,size*1.15,size*.65,.02,0,TAU);pen.fill();
     pen.fillStyle=i===sel?'#ffce5b':'#fffdf0';pen.strokeStyle=i===sel?'#f98532':'#446272';
@@ -196,10 +199,10 @@ export async function start3d(api){
     a.b.querySelector('b').textContent=days[day][a.i].label+(many?' +'+(a.group.length-1):'');
     a.b.setAttribute('aria-label',title);
    }
-   if(trip.parts.length>1){
-    const q=trip.parts[0].pts.at(-1),[x,y]=xyScreen(q);
+   for(let i=1;i<trip.parts.length;i++){
+    const before=trip.parts[i-1],after=trip.parts[i],q=before.pts.at(-1),[x,y]=xyScreen(q);
     if(!seen.some(a=>Math.hypot(a.x-x,a.y-y)<a.size+7)){
-      pen.fillStyle='#233e64';pen.fillRect(x-11,y-11,22,22);pen.font='bold 14px sans-serif';pen.textAlign='center';pen.fillStyle='#fff';pen.fillText(trip.parts[0].kind==='bus'?'B':'P',x,y+5);
+      pen.fillStyle='#233e64';pen.fillRect(x-11,y-11,22,22);pen.font='bold 14px sans-serif';pen.textAlign='center';pen.fillStyle='#fff';pen.fillText(before.kind==='car'||after.kind==='car'?'P':'B',x,y+5);
     }
    }
  }
@@ -238,7 +241,7 @@ export async function start3d(api){
     v.b.classList.toggle('under',touches&&!drop)
    }
    const done=l.meters*t;
-   const label=(walk?'도보':busRide?'셔틀':'Q5')+' · '+Math.round(t*100)+'%';
+   const label=(l.estimated?'직선':walk?'도보':busRide?'셔틀':'Q5')+' · '+Math.round(t*100)+'%';
    if($('readout').textContent!==label)$('readout').textContent=label;
    $('seek').value=Math.round(1000*progress);
    $('seek').style.setProperty('--p',(progress*100).toFixed(1)+'%');
@@ -251,6 +254,7 @@ export async function start3d(api){
  function render(){
    if(!visible||!w||!h)return;
    if(changed){camera();ground();roads();marks();changed=false}
+   if(!trip.parts.length){party.visible=false;front.autoClear=true;front.render(top,cam);return}
    if(first){
      first=false;
      let best=-Infinity,win=progress;
@@ -303,6 +307,7 @@ export async function start3d(api){
  }
  function pause(){running=false;previous=0;tween=null;cancelAnimationFrame(anim);anim=0;status()}
  function seek(t){
+   if(!trip?.parts.length)return;
    pause();preview=false;progress=cap(t,0,1);
    const {l,p}=phase();
    if(following){cx=p[0];cz=p[1];scale=cap(Math.min(roomH,roomW)*2.25/Math.max(.44,l.length),3,3250);changed=true}
@@ -310,6 +315,7 @@ export async function start3d(api){
    part=l;status();render()
  }
  function toggle(){
+   if(!trip?.parts.length)return;
    if(running){pause();return}
    if(preview||progress>=.999||view!=='leg'){progress=0;part=trip.find(0)}preview=false;
    if(!following&&(view!=='leg'||progress===0))focus(fit('leg',part.kind==='walk'?part:null),true);
@@ -317,6 +323,7 @@ export async function start3d(api){
    view='leg';running=true;previous=0;status();request()
  }
  function follow(){
+   if(!trip?.parts.length)return;
    following=!following;
    const {l,p}=phase();view='leg';
    if(following){
@@ -381,7 +388,7 @@ export async function start3d(api){
  world.onpointerup=e=>{
   if(!moved&&fingers.size===1&&e.button===0){
    const {x,y}=locate(e);
-   const actorPos=xyScreen(phase().p);
+   const actorPos=trip.parts.length?xyScreen(phase().p):[-9000,-9000];
    if(dist([x,y-2],[actorPos[0],actorPos[1]-15])<(small?24:32)){if(auto)api.stop();else toggle();return}
    const hit=seen.find(a=>Math.hypot(x-a.x,y-a.y+a.size*.4)<a.size*1.28);
    if(hit)choose(hit.i);
@@ -397,7 +404,7 @@ export async function start3d(api){
  world.onwheel=e=>{e.preventDefault();const p=locate(e);gesture();zoom(Math.exp(-cap(e.deltaY,-280,280)*.0018),p.x,p.y)};
  for(const r of [front,land])r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();api.fail()});
  function orient(a){api.stop();angle=a;if(view!=='custom'&&!following)focus(fit(view));changed=true;request()}
- return {show,resize,choose,pause,toggle,seek,follow,scope:setView,
+ return {refresh,show,resize,choose,pause,toggle,seek,follow,scope:setView,
   hide(){pause();visible=false},play(on){auto=on},
   scale(d){gesture();zoom(1.42**d)},reset(){angle=-.24;setView('day')},
   orient(){orient(0)},turn(){orient(angle+Math.PI/4)}

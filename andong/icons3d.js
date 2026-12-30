@@ -184,6 +184,44 @@ function noodles(b,green){
     b(0,11.4,4.8,1.7,1.7,1,butter);
   }
 }
+function fishShop(b){
+  storefront(b,lake,cream,ink);
+  tiledRoof(at(b,0,8,-.3,.93));
+  // Blue-backed mackerel above the awning, with a forked tail.
+  const f=at(b,.3,9.3,5.6);
+  f(-1,1,0,10,3.6,2.4,lake);
+  f(-1,4.6,0,7.5,1.1,2.3,sky);
+  f(-1,.1,.25,7.5,1.3,2.3,snow);
+  f(-5.6,1.7,0,2.4,2,2.5,ice);
+  f(4.7,2,0,2.2,1.7,1.8,lake);
+  for(const y of [.7,3.5])f(6.1,y,0,2.5,1.8,2,sky);
+  f(-3.9,2.45,1.3,1.9,1.9,.65,snow);
+  f(-4.2,2.85,1.72,1,1,.35,ink);
+  for(const x of [-1,1,3])f(x,3.3,1.26,.85,1.3,.3,ink);
+  f(-.9,1.55,1.4,2.2,1.05,.55,butter);
+}
+function gelateria(b){
+  storefront(b,pink,cream,ruby);
+  for(let i=0;i<3;i++){
+    const w=2.2+i*1.9;
+    b(0,8.7+i*1.3,0,w,1.3,w,i===1?brass:butter);
+  }
+  b(0,12.6,0,9,1.2,6,0xf49c57);
+  for(const [x,y,z,c] of [[-2.7,13.8,.3,cream],[2.7,13.8,.3,mint],[0,15.9,-.7,pink]]){
+    b(x,y,z,5.4,2.2,5.3,c);
+    b(x,y+2.2,z,3.7,1.2,3.6,c);
+    b(x-.7,y+2.6,z+1.8,1.4,.7,.55,snow);
+  }
+  b(.5,19.3,-.7,1.9,1.6,1.9,coral);
+  for(const s of both)b(s*5.6,1.15,5.7,1.5,1.5,1.5,pink);
+}
+function loveCottage(b){
+  cottage(at(b,-.7,0,.4,1.17));
+  fir(at(b,6.6,0,-3,.9));
+  for(const s of both)b(2.4*s,16,.5,3.2,1.6,2.6,pink);
+  for(let i=0;i<4;i++)b(0,9.6+1.6*i,.5,1.6+3.2*i,1.6,2.6,i<2?ruby:coral);
+  b(-2.4,14.4,1.9,1.6,1.6,.5,cream);
+}
 function bakery(b){
   storefront(b,0xeb5976,0xffcd82,0x9d3a5d);
   b(0,8.7,0,13,1.35,5.6,wood);
@@ -352,6 +390,9 @@ export function landmark(id,box){
     case 'train': return train(at(b,0,0,0,.96));
     case 'mujumu': return noodles(b,false);
     case 'memil': return noodles(b,true);
+    case 'fish': return fishShop(b);
+    case 'gelato': return gelateria(b);
+    case 'custom': return loveCottage(b);
     case 'mammoth': return bakery(b);
     case 'chicken': return hen(b);
     case 'bridge': return bridge(b);

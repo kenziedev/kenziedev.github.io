@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#e6f2fa">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>안동 겨울여행 · 도트 로드트립</title>
-<link rel="icon" href="./mark.svg?v=pixel" type="image/svg+xml">
+<link rel="icon" href="./mark.svg?v=plan3" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="./style.css?v=pixel">
-<link rel="modulepreload" href="./scene.js?v=pixel">
+<link rel="stylesheet" href="./style.css?v=plan3">
+<link rel="stylesheet" href="./planner.css?v=plan3">
+<link rel="modulepreload" href="./scene.js?v=plan3">
 </head>
 <body>
 <main>
@@ -47,8 +48,9 @@
   </section>
   <aside class="glass" id="panel" aria-label="일정표">
     <header>
-      <img src="./mark.svg?v=pixel" alt="" width="50" height="50">
+      <img src="./mark.svg?v=plan3" alt="" width="50" height="50">
       <div><h1>안동 겨울여행</h1><p>2026. 12. 31 — 2027. 01. 02</p></div>
+      <button id="editPlan" aria-label="일정 편집"><svg viewBox="0 0 24 24" class="ico"><path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4"/></svg>편집</button>
       <button class="square" id="fold" aria-expanded="false" aria-label="일정표 열기"><i data-i="up"></i></button>
     </header>
     <nav id="days" aria-label="여행 날짜"></nav>
@@ -59,10 +61,47 @@
   <div id="detail" class="glass" aria-live="polite"></div>
   <button id="shade" hidden aria-label="일정표 닫기"></button>
 </main>
+<dialog id="planner" aria-labelledby="edHeading">
+  <div class="editHead"><img src="./mark.svg" alt="" width="39"><h2 id="edHeading">일정 편집</h2><button id="revertMine" hidden>내 일정으로</button><button id="closePlan" aria-label="편집 닫기">×</button></div>
+  <div class="editBody">
+   <div class="agenda">
+    <label class="startRow">여행 시작일<input type="date" id="startDate" aria-label="여행 시작일 변경"></label>
+    <div id="agendaDays" aria-label="편집 날짜"></div>
+    <div class="edSub">화살표나 드래그로 순서를 바꿔요.</div>
+    <div id="edList"></div>
+    <button id="addStop">＋ 일정 추가</button>
+   </div>
+   <div id="fields">
+    <button id="backList">‹ 전체 일정</button>
+    <div class="datePair"><label>방문 날짜<input type="date" id="whenDate"></label><label>시각<input type="time" id="whenTime"></label></div>
+    <div class="placeTitle"><label for="placeKey">방문 장소</label><button id="customBtn">지도에서 직접 지정 ↗</button></div>
+    <select id="placeKey"></select>
+    <div id="edAddress"></div>
+    <div id="manual" hidden>
+     <div class="searchRow"><input type="search" id="findName" placeholder="장소, 주소 또는 위도, 경도" maxlength="100" aria-label="장소 검색"><button id="findButton">검색</button></div>
+     <div id="results"></div>
+     <div id="pickMap" aria-label="누르거나 핀을 끌어 위치 설정"></div>
+     <div class="mapTip">지도를 눌러 목적지를 지정하세요. 검색은 Photon · OpenStreetMap 자료를 사용해요.</div>
+     <label>장소 이름<input id="nameField" maxlength="60" placeholder="지도에 표시할 이름"></label>
+     <label>주소 (선택)<input id="addressField" maxlength="140" placeholder="주소 복사에 사용할 주소"></label>
+     <details><summary>좌표 직접 입력</summary><div class="datePair"><label>위도<input id="latField" type="number" inputmode="decimal" step="any"></label><label>경도<input id="lngField" type="number" inputmode="decimal" step="any"></label></div></details>
+    </div>
+    <div id="edHint"></div>
+    <label>이전 장소에서 이동<select id="mode"><option value="auto">자동 · 주차장과 도보 연결</option><option value="car">자동차 · Q5</option><option value="walk">도보 · 둘이 걷기</option></select></label><p id="modeHelp"></p>
+    <label>메모<textarea id="memo" rows="2" maxlength="240" placeholder="추천 메뉴, 예약 시간, 준비물 등"></textarea></label>
+    <button id="deleteStop">이 일정 삭제</button>
+   </div>
+  </div>
+  <div class="editFoot">
+   <div id="feedback" role="status"></div>
+   <div class="saveRow"><button id="resetPlan">기본 일정</button><button id="undo">↶ 되돌리기</button><button id="savePlan">저장하고 지도 보기</button></div>
+  </div>
+</dialog>
+<dialog id="checkEdit"><p id="checkMessage"></p><div><button id="checkNo">취소</button><button id="checkYes"></button></div></dialog>
 <dialog id="modal"><section></section></dialog>
 <div id="toast" role="status"></div>
 <noscript>여행 지도는 자바스크립트를 켜야 볼 수 있어요.</noscript>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script type="module" src="./app.js?v=pixel"></script>
+<script type="module" src="./app.js?v=plan3"></script>
 </body>
 </html>

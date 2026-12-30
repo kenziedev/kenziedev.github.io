@@ -1,4 +1,5 @@
-import {days,dates,tel} from './trip.js?v=pixel';
+import {days,dates,tel,refs,isoDates,build,fresh,localPlan,snapshot,decode,escape as h,isDefault} from './trip.js?v=plan3';
+import {openEditor} from './planner.js?v=plan3';
 const $=id=>document.getElementById(id);
 const icons={
  cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
@@ -23,16 +24,34 @@ document.querySelectorAll('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i
 const mobile=()=>matchMedia('(max-width:760px), (max-width:1100px) and (max-height:520px)').matches;
 const total=d=>days[d].reduce((a,s)=>a+(s.road?.km||0),0).toFixed(1);
 const time=min=>min<60?min+'분':Math.floor(min/60)+'시간'+(min%60?' '+min%60+'분':'');
-const travel=s=>s.walk||(!s.road?'출발 지점':s.id==='aden'||s.kind==='귀가'?'약 3시간 30분':'약 '+time(s.road.min));
-const leg=s=>s.road?s.road.km.toFixed(1)+' km · '+travel(s):travel(s);
+const travel=s=>s.walk||(!s.road?'출발 지점':s.long?'약 3시간 30분':'약 '+time(s.road.min));
+const leg=s=>s.estimated?'경로 미확인 · 직선 표시':s.road?s.road.km.toFixed(1)+' km · '+travel(s):travel(s);
 const current=()=>days[day][pos],encode=encodeURIComponent;
 let initialArea=!location.hash,day=0,pos=1,mapMode=false,engine,playing=false,timer,idToast,webglFailed=false;
+let sharedToken=location.hash.split('~')[1]||'';
+let warning='';
+async function initialize(){
+ let list=localPlan();
+ if(sharedToken){
+  try{list=sharedToken==='default'?fresh():decode(sharedToken)}catch{sharedToken='';history.replaceState(null,'',location.href.split('~')[0]);warning='공유 링크가 손상되어 내 일정을 열었어요.'}
+ }
+ let n=0;
+ await build(list,undefined,()=>{$('loading').textContent='이동 경로 확인 중 · '+(++n)+' / '+list.length});
+ $('loading').textContent='눈 덮인 안동으로 가는 중…';
+}
+function shareUrl(){
+ const url=location.href.split('~')[0];
+ return url+'~'+(isDefault()?'default':snapshot())
+}
 function openSharedStop(){
-  const hash=/^#d([123])-s([1-7])(-road)?$/.exec(location.hash);
-  const d=hash?Number(hash[1])-1:0;
-  const i=hash?Math.min(Number(hash[2]),days[d].length)-1:1;
+  if((location.hash.split('~')[1]||'')!==sharedToken&&location.hash.includes('~')){location.reload();return}
+  const hash=/^#(v2-)?d(\d+)-s(\d+)(-road)?$/.exec(location.hash.split('~')[0]);
+  const d=hash?Math.min(days.length,Math.max(1,+hash[2]))-1:0;
+  let n=hash?+hash[3]:2;
+  if(hash&&!hash[1]&&d===0&&n>=6&&isDefault())n++;
+  const i=Math.min(days[d].length,Math.max(1,n))-1;
   if($('modal').open)$('modal').close();
-  mapMode=webglFailed||!!hash?.[3];
+  mapMode=webglFailed||!!hash?.[4];
   initialArea=!hash;selectDay(d,i,initialArea);
 }
 let geo,paths,extent,focusBounds;
@@ -62,13 +81,21 @@ function reveal(){
   if(diff<0||diff+item.offsetHeight>box.clientHeight)box.scrollTop+=diff-box.clientHeight/2+item.offsetHeight/2
 }
 function showDay(){
+  const fmt=d=>d.replaceAll('-','. ');
+  document.querySelector('header p').textContent=fmt(isoDates[0])+(days.length===1?'':' — '+fmt(isoDates.at(-1)));
+  $('days').classList.toggle('many',days.length>3);
+  $('play').disabled=days[day].length===1;
+  document.body.classList.toggle('single',days[day].length===1);
+  $('editPlan').classList.toggle('modified',!isDefault());
+  $('editPlan').title=sharedToken?'공유받은 일정 편집':'일정 편집';
   $('days').innerHTML=dates.map((d,i)=>'<button data-d="'+i+'" aria-pressed="'+(i===day)+'"><strong>'+(i+1)+'일차</strong><span>'+d+'</span></button>').join('');
   const stops=days[day];
   $('count').textContent=stops.length;
+  $('days').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   $('list').innerHTML=stops.map((s,i)=>`<button data-n="${i}" class="entry">
      <span class="num">${i+1}</span><span class="text"><span class="when">${s.time}<em>${s.kind}</em></span>
-     <strong>${s.title}</strong></span>${icon('next')}</button>`).join('');
-  $('summary').innerHTML=`${icon('car')}<span>하루 주행 거리</span><b>${total(day)} km</b>`;
+     <strong>${h(s.title)}</strong></span>${icon('next')}</button>`).join('');
+  $('summary').innerHTML=`${icon('car')}<span>하루 주행 거리</span><b>${stops.some(s=>s.estimated)?'경로 미확인':total(day)+' km'}</b>`;
 }
 function updatePlay(){
   $('play').innerHTML=icon(playing?'pause':'play')+(playing?'일시정지':'동선 재생');
@@ -83,7 +110,7 @@ function advanceDay(){
   timer=setTimeout(()=>pick(pos+1,true),600);
 }
 function play(){
-  if(playing){stop();return}
+  if(playing){stop();return}if(days[day].length<2)return
   setList(false);playing=true;updatePlay();
   if(!mapMode&&engine){pick(1,true);return}
   const next=()=>{if(pos===days[day].length-1)return stop();pick(pos+1,true);timer=setTimeout(next,3300)};
@@ -92,30 +119,33 @@ function play(){
 function cluster(indices){
   dialog('<div class="kicker">'+(day+1)+'일차</div><h2>가까운 장소</h2><div id="nearby">'+indices.slice().sort((a,b)=>a-b).map(i=>{
     const s=days[day][i];
-    return '<button data-stop="'+i+'"><b>'+(i+1)+'</b><span>'+s.time+' '+s.title+'</span>'+icon('next')+'</button>'
+    return '<button data-stop="'+i+'"><b>'+(i+1)+'</b><span>'+s.time+' '+h(s.title)+'</span>'+icon('next')+'</button>'
   }).join('')+'</div>');
   $('nearby').onclick=e=>{const b=e.target.closest('[data-stop]');if(!b)return;$('modal').close();pick(+b.dataset.stop)}
 }
+function matches(i){
+ const a=days[day][i].place;
+ return days[day].map((s,j)=>s.place.lat===a.lat&&s.place.lng===a.lng?j:-1).filter(j=>j>=0)
+}
+function hidePin(i){
+ const ids=matches(i);return i!==(ids.includes(pos)?pos:ids[0])
+}
 function pickPin(i){
-  if(!mapMode&&i===pos&&!(day===1&&days[day][i].id==='hotel')){details(false);return}
-  if(day===1 && days[day][i].id==='hotel'){
-    pick(pos===6?0:pos===0||pos>=4?6:0);
-  }else pick(i);
+ const group=matches(i);
+ if(group.length>1){cluster(group);return}
+ if(i===pos){details(false);return}
+ pick(i)
 }
 function marker(i,s,active){
-  let n=i+1;
-  if(day===1&&s.id==='hotel')n='1·7';
-  return `<button class="mapPin${active?' current':''}" data-n="${i}" aria-label="${n} ${s.title}" ${active?'aria-current="step"':''}><span>${n}</span><b>${s.label}</b></button>`
+  const n=matches(i).map(v=>v+1).join('·');
+  return `<button class="mapPin${active?' current':''}" data-n="${i}" aria-label="${n} ${h(s.title)}" ${active?'aria-current="step"':''}><span>${n}</span><b>${h(s.label)}</b></button>`
 }
 function pins(){
-  $('pins').innerHTML=days[day].map((s,i)=>{
-    if(day===1&&s.id==='hotel'&&i!==(pos===6?6:0))return '';
-    return marker(i,s,i===pos)
-  }).join('')
+  $('pins').innerHTML=days[day].map((s,i)=>hidePin(i)?'':marker(i,s,i===pos)).join('')
 }
 const tmUrl=p=>'tmap://route?goalname='+encode(p.name)+'&goalx='+p.lng+'&goaly='+p.lat;
 const kakao=p=>'https://map.kakao.com/link/to/'+encode(p.name)+','+p.lat+','+p.lng;
-const naver=p=>'https://map.naver.com/p/search/'+encode(p.addr);
+const naver=p=>'https://map.naver.com/p/search/'+encode(p.id==='custom'&&!p.addr.includes(' ')?p.name:p.addr);
 function launch(p){
   if(!/Android|iP(hone|od|ad)/i.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){
     details(true);return
@@ -124,15 +154,18 @@ function launch(p){
   document.addEventListener('visibilitychange',()=>clearTimeout(fallback),{once:true});
   location.href=tmUrl(p);
 }
+function useNextStop(){
+ return pos===0&&days[day].length>1&&['출발','체크아웃'].includes(current().kind)
+}
 function infoCard(){
-  const s=current(),start=pos===0,target=start?days[day][1]:s;
+  const s=current(),start=useNextStop(),target=start?days[day][1]:s;
   $('detail').innerHTML=`<div class="detailMain">
     <div class="caption"><b>${s.time}</b><em>${s.kind}</em><span></span>${icon(s.walk?'walk':'car')}${leg(s)}</div>
-    <button class="title" id="more" aria-label="${s.title} 상세 정보"><strong>${s.title}</strong>${icon('next')}</button>
-    <p>${s.desc}</p>
-    <button class="address" id="copyAddr" title="주소 복사">${icon('pin')}${s.place.addr}${icon('copy')}</button>
-    </div><div class="actions"><div class="pager"><button id="prev" aria-label="이전 일정" ${day===0&&start?'disabled':''}>${icon('prev')}</button>
-    <span>${pos+1} <i>/ ${days[day].length}</i></span><button id="next" aria-label="다음 일정" ${day===2&&pos===5?'disabled':''}>${icon('next')}</button></div>
+    <button class="title" id="more" aria-label="${h(s.title)} 상세 정보"><strong>${h(s.title)}</strong>${icon('next')}</button>
+    <p>${h(s.desc)}</p>
+    <button class="address" id="copyAddr" title="주소 복사">${icon('pin')}${h(s.place.addr)}${icon('copy')}</button>
+    </div><div class="actions"><div class="pager"><button id="prev" aria-label="이전 일정" ${day===0&&pos===0?'disabled':''}>${icon('prev')}</button>
+    <span>${pos+1} <i>/ ${days[day].length}</i></span><button id="next" aria-label="다음 일정" ${day===days.length-1&&pos===days[day].length-1?'disabled':''}>${icon('next')}</button></div>
     <button class="primary" id="tmap">${icon('arrow')}${start?'다음 장소 T맵':target.id!==target.target||['dosan','bridge','hahoe'].includes(target.id)?'T맵 주차장':'T맵 길안내'}</button></div>`;
   $('more').onclick=()=>details(false);$('copyAddr').onclick=()=>copy(s.place.addr,'주소를 복사했어요');
   $('tmap').onclick=()=>{stop();launch(target.nav)};
@@ -145,22 +178,29 @@ function dialog(html){
   if(!$('modal').open)$('modal').showModal()
 }
 function details(help){
-  const s=current(),target=pos?s:days[day][1],p=target.nav;
-  const other=s.id!==p.id,phone=tel[s.id];
+  const s=current(),target=useNextStop()?days[day][1]:s,p=target.nav;
+  const other=s.id!==p.id||s.place.lat!==p.lat||s.place.lng!==p.lng,phone=tel[s.id];
   const start=pos?days[day][pos-1].label:s.label;
-  const note=target.target==='park'?'선성수상길 입구 주차장은 약도 기준 위치예요. 서부리 172-1을 확인하세요.':other&&!pos?'출발 일정에서는 다음 목적지로 안내해요.':other?'차는 주차장에 두고 걸어서 이동해요.':'';
+  const ref=refs[s.id]||(['mammoth','ricecake','hotel','ssam','obok','riverside','mandu','buyong','yeonmi'].includes(s.id)?refs.trip:null);
+  const note=target.target==='park'?'선성수상길 입구 주차장은 약도 기준 위치예요. 서부리 172-1을 확인하세요.':other&&useNextStop()?'출발 일정에서는 다음 목적지로 안내해요.':other?'차는 주차장에 두고 걸어서 이동해요.':'';
   dialog(`<div class="kicker">${day+1}일차 · ${s.time} &nbsp; ${s.kind}</div>
-    <h2>${help?'T맵 길안내':s.title}</h2>
-    <p>${help?'스마트폰에서 이 일정을 열면 T맵 앱으로 연결돼요. 앱이 열리지 않으면 목적지 주소를 복사하거나 아래 지도를 이용하세요.':s.info}</p>
+    <h2>${help?'T맵 길안내':h(s.title)}</h2>
+    <p>${help?'스마트폰에서 이 일정을 열면 T맵 앱으로 연결돼요. 앱이 열리지 않으면 목적지 주소를 복사하거나 아래 지도를 이용하세요.':h(s.info)}</p>
+    ${!help&&s.note&&s.note!==s.info?'<p class="noteText">'+h(s.note)+'</p>':''}
+    ${!help&&ref?'<a class="inline" href="'+ref[1]+'" target="_blank" rel="noopener noreferrer">'+ref[0]+' '+icon('external')+'</a>':''}
+    ${!help?'<button id="editOne" class="inline">이 일정 편집</button>':''}
     ${s.id==='hanji'&&!help?'<a class="inline" target="_blank" rel="noopener" href="https://andonghanji.com/board/bbs/write.php?bo_table=eventbo">한지 뜨기 예약 신청 '+icon('external')+'</a>':''}
     ${!help&&phone?'<a class="inline" href="tel:'+phone+'">'+icon('phone')+phone+'</a>':''}
-    <div class="routeInfo"><small>${start} → ${target.label}</small><strong>${leg(target)}</strong>
-    <p>${p.name}<br>${p.addr}</p>${note?'<p class="note">'+note+'</p>':''}</div>
+    <div class="routeInfo"><small>${!pos&&!useNextStop()?'선택한 장소':h(start)+' → '+h(target.label)}</small><strong>${leg(target)}</strong>
+    ${target.extraWalk&&!target.estimated?'<p>주차장 연결 도보 '+target.extraWalk+' m 포함</p>':''}
+    ${target.estimated?'<p class="note">길을 불러오지 못했어요. 점선은 방향만 표시해요. T맵에서 길을 확인하세요.</p>':''}
+    <p>${h(p.name)}<br>${h(p.addr)}</p>${note?'<p class="note">'+note+'</p>':''}</div>
     <div class="pair"><button id="copyDest">${icon('copy')}주소 복사</button><a target="_blank" rel="noopener" href="${naver(p)}">네이버 지도 ${icon('external')}</a></div>
     <div class="pair"><a href="${kakao(p)}" target="_blank" rel="noopener">카카오맵 ${icon('external')}</a><a class="primary" href="${tmUrl(p)}">${icon('arrow')}T맵 열기</a></div>
     ${help?'<button class="inline" id="copyLink">이 일정 링크 복사</button>':''}`);
+  if($('editOne'))$('editOne').onclick=()=>{$('modal').close();edit(true)};
   $('copyDest').onclick=()=>{copy(p.addr,'목적지 주소를 복사했어요');$('copyDest').textContent='복사 완료'};
-  if(help)$('copyLink').onclick=()=>{copy(location.href,'링크를 복사했어요');$('copyLink').textContent='링크 복사 완료'}
+  if(help)$('copyLink').onclick=()=>{copy(shareUrl(),'링크를 복사했어요');$('copyLink').textContent='링크 복사 완료'}
 }
 function pick(i,auto=false,animate=true,area=false){
   initialArea=area;if(!auto)stop();
@@ -175,13 +215,13 @@ function pick(i,auto=false,animate=true,area=false){
   $('geo').hidden=!mapMode;
   if(mapMode){engine?.hide();drawGeo()}
   else engine?.show(day,pos,animate,area);
-  history.replaceState(null,'','#d'+(day+1)+'-s'+(pos+1)+(mapMode?'-road':''));
+  history.replaceState(null,'','#v2-d'+(day+1)+'-s'+(pos+1)+(mapMode?'-road':'')+(sharedToken?'~'+sharedToken:''));
 }
-function selectDay(d,i=d===0?1:0,area=true){day=d;showDay();pick(i,false,false,area)}
+function selectDay(d,i=d===0?1:0,area=true){day=d;showDay();pick(Math.min(i,days[d].length-1),false,false,area)}
 function step(n){
   const i=pos+n;
   if(i<0&&day>0)selectDay(day-1,days[day-1].length-1);
-  else if(i===days[day].length&&day<2)selectDay(day+1,0);
+  else if(i===days[day].length&&day<days.length-1)selectDay(day+1,0);
   else pick(i)
 }
 function typeChange(useGeo){
@@ -208,20 +248,21 @@ function drawGeo(){
     if(!j)return;
     const link=()=>pick(j);
     if(active)focusBounds=L.latLngBounds([point(s.place),point(s.nav),point(stops[j-1].place)]);
-    for(const {points:pts,kind} of s.motion){
-      const paint=active?'#155bfa':'#749bea';
-      const dashArray=kind==='walk'?'3 7':kind==='bus'?'12 6':undefined;
+    for(const {points:pts,kind,estimated} of s.motion){
+      const paint=estimated?'#9b4561':active?'#155bfa':'#749bea';
+      const dashArray=estimated?'3 11':kind==='walk'?'3 7':kind==='bus'?'12 6':undefined;
       L.polyline(pts,{weight:active?9:7,color:'#fff',opacity:.92}).on('click',link).addTo(paths);
       L.polyline(pts,{weight:active?6:4,color:paint,dashArray,opacity:active?1:.86}).on('click',link).addTo(paths);
       const segment=L.latLngBounds(pts);if(active)focusBounds.extend(segment);
       extent.extend(segment);
     }
   }
-  const active=pos||1;
+  const active=stops.length===1?0:pos||1;
+  if(!active)focusBounds=L.latLngBounds([point(stops[0].place)]);
   stops.forEach((s,j)=>{if(j!==active)segment(s,j,false)});
   segment(stops[active],active,true);
   stops.forEach((s,j)=>{
-    if(day===1&&s.id==='hotel'&&j!==(pos===6?6:0))return;
+    if(hidePin(j))return;
     const ll=point(s.place);
     extent.extend(ll);
     const m=L.marker(ll,{icon:L.divIcon({html:marker(j,s,pos===j),className:'geoPin',iconSize:[0,0]}),zIndexOffset:j===pos?3000:j===active-1?1500:0,keyboard:false}).addTo(paths);
@@ -243,6 +284,7 @@ function geoFit(all){
     paddingTopLeft:[m.left+38,Math.floor(top*factor)],
     paddingBottomRight:[m.right+24,Math.floor(bottom*factor)]});
 }
+await initialize();
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)selectDay(+b.dataset.d)};
 $('pins').onclick=e=>{const b=e.target.closest('[data-n]');if(b)engine?.choose(+b.dataset.n)};
 $('list').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pick(+b.dataset.n)};
@@ -258,22 +300,35 @@ $('follow').onclick=()=>engine?.follow();
 $('zoomIn').onclick=()=>mapMode?geo?.zoomIn():engine?.scale(1);
 $('zoomOut').onclick=()=>mapMode?geo?.zoomOut():engine?.scale(-1);
 $('fit').onclick=()=>{stop();mapMode?geoFit(true):engine?.reset()};
-$('guide').onclick=()=>dialog(`<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>일정이나 건물을 누르면 그 구간의 도로를 따라 이동해요. 선택된 핀을 한 번 더 누르면 장소 정보와 길안내가 열려요.</p><p>드래그로 지도를 옮기고 두 손가락이나 휠로 확대하세요. 회전 버튼으로 방향을 바꾸고 나침반으로 북쪽을 맞출 수 있어요.</p><p>검은색 Q5나 두 사람을 누르면 재생하거나 멈춰요. 재생 막대를 밀어 원하는 위치로 이동해요. 따라가기를 누르면 움직이는 차나 두 사람을 중심으로 지도가 확대돼요. 안동권은 서울 장거리 구간을 화면 밖으로 두고, 하루 전체는 모든 구간을 보여 줘요.</p><p>주황 실선은 자동차, 분홍 점선은 도보, 보라색 긴 점선은 하회마을 셔틀의 예상 접근로예요. 파란 선은 같은 날 다른 구간입니다. 주차장부터는 보행로로 이어집니다.</p><p>좌표와 도로는 같은 지리 데이터로 그려요. 지형 높이는 과장했으며 나무와 일반 건물은 장식이에요. 장소 모형과 차량 크기, 재생 속도는 보기 좋게 조절했어요. 경로는 OSRM 예상치로 실제 T맵 안내, 셔틀 운행 및 현장 상황과 다를 수 있어요.</p><h3>지도 자료</h3><p class="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://project-osrm.org/">OSRM</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a><br><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://esa-worldcover.org/">ESA WorldCover 2021 v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)<br>지형 및 수면 자료는 격자에 맞춰 단순화했습니다.</p>`);
+$('guide').onclick=()=>dialog(`<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>일정이나 건물을 누르면 그 구간의 도로를 따라 이동해요. 선택된 핀을 한 번 더 누르면 장소 정보와 길안내가 열려요.</p><p>드래그로 지도를 옮기고 두 손가락이나 휠로 확대하세요. 회전 버튼으로 방향을 바꾸고 나침반으로 북쪽을 맞출 수 있어요.</p><p>검은색 Q5나 두 사람을 누르면 재생하거나 멈춰요. 재생 막대를 밀어 원하는 위치로 이동해요. 따라가기를 누르면 움직이는 차나 두 사람을 중심으로 지도가 확대돼요. 안동권은 서울 장거리 구간을 화면 밖으로 두고, 하루 전체는 모든 구간을 보여 줘요.</p><p>주황 실선은 자동차, 분홍 점선은 도보, 보라색 긴 점선은 하회마을 셔틀의 예상 접근로예요. 자주색 점선은 경로를 불러오지 못한 구간의 직선 방향이에요. 파란 선은 같은 날 다른 구간입니다. 주차장부터는 보행로로 이어집니다.</p><p>좌표와 도로는 같은 지리 데이터로 그려요. 지형 높이는 과장했으며 나무와 일반 건물은 장식이에요. 장소 모형과 차량 크기, 재생 속도는 보기 좋게 조절했어요. 경로는 OSRM 예상치로 실제 T맵 안내, 셔틀 운행 및 현장 상황과 다를 수 있어요.</p><p>편집한 일정은 이 브라우저에 저장돼요. 공유 링크에 장소와 메모가 포함되며 보낸 뒤의 수정은 자동 동기화되지 않아요. 직접 검색한 검색어는 Photon, 새 이동 구간의 좌표는 OSRM에 전달돼요.</p><h3>지도 자료</h3><p class="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://project-osrm.org/">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap">지도 오류 제보</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a><br><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://esa-worldcover.org/">ESA WorldCover 2021 v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)<br>지형 및 수면 자료는 격자에 맞춰 단순화했습니다.</p>`);
 $('share').onclick=async()=>{
   if(playing)return stop();
-  if(navigator.share&&mobile()){try{await navigator.share({title:document.title,url:location.href});return}catch(e){if(e.name==='AbortError')return}}
-  copy(location.href,'선택한 일정의 링크를 복사했어요')
+  if(navigator.share&&mobile()){try{await navigator.share({title:document.title,url:shareUrl()});return}catch(e){if(e.name==='AbortError')return}}
+  copy(shareUrl(),'선택한 일정의 링크를 복사했어요')
 };
 $('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
 document.addEventListener('keydown',e=>{
- if($('modal').open)return;
+ if($('modal').open||$('planner').open||$('checkEdit').open)return;
  if(e.key==='Escape')setList(false);
  if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1);
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.addEventListener('resize',()=>{if(!mobile())setList(false);if(mapMode)geoFit(false);else engine?.resize()});
+function edit(detail=false){
+ stop();setList(false);
+ openEditor(day,pos,{detail,shared:!!sharedToken,
+  mine(){history.replaceState(null,'',location.pathname+location.search);location.reload()},
+  saved(d,i,stored){
+   sharedToken=stored?'':snapshot();engine?.refresh();selectDay(d,i,false);
+   toast(!stored?'브라우저 저장이 제한돼요. 공유 링크를 복사해 두세요.':days.flat().some(s=>s.estimated)?'저장했어요. 조회가 안 된 구간은 직선으로 표시돼요.':'저장했어요. 공유 링크에는 메모도 포함돼요.')
+  }
+ })
+}
+$('editPlan').onclick=()=>edit(false);
+if(warning)toast(warning);
+else if(sharedToken)toast('공유받은 일정이에요. 내 일정은 그대로예요.');
 window.addEventListener('hashchange',openSharedStop);
 openSharedStop();
-import('./scene.js?v=pixel').then(async({start3d})=>{
+import('./scene.js?v=plan3').then(async({start3d})=>{
   engine=await start3d(api);$('loading').hidden=true;if(!mapMode)engine.show(day,pos,false,initialArea);
 }).catch(e=>{console.error(e);fail()});
