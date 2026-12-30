@@ -1,5 +1,5 @@
-import {days,dates,tel,refs,isoDates,build,fresh,localPlan,snapshot,decode,escape as h,isDefault} from './trip.js?v=plan3';
-import {openEditor} from './planner.js?v=plan3';
+import {days,dates,tel,refs,isoDates,build,fresh,localPlan,snapshot,decode,escape as h,isDefault,fuelStops} from './trip.js?v=drive5';
+import {openEditor} from './planner.js?v=drive5';
 const $=id=>document.getElementById(id);
 const icons={
  cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
@@ -43,12 +43,20 @@ function shareUrl(){
  const url=location.href.split('~')[0];
  return url+'~'+(isDefault()?'default':snapshot())
 }
+function dayStart(d){
+  if(d!==0)return 0;
+  const cafe=days[d].findIndex(s=>s.id==='aden');
+  return cafe>0&&days[d].slice(0,cafe).every(s=>s.transit)?cafe:Math.min(1,days[d].length-1)
+}
 function openSharedStop(){
   if((location.hash.split('~')[1]||'')!==sharedToken&&location.hash.includes('~')){location.reload();return}
-  const hash=/^#(v2-)?d(\d+)-s(\d+)(-road)?$/.exec(location.hash.split('~')[0]);
+  const hash=/^#(v[23]-)?d(\d+)-s(\d+)(-road)?$/.exec(location.hash.split('~')[0]);
   const d=hash?Math.min(days.length,Math.max(1,+hash[2]))-1:0;
-  let n=hash?+hash[3]:2;
-  if(hash&&!hash[1]&&d===0&&n>=6&&isDefault())n++;
+  let n=hash?+hash[3]:dayStart(d)+1;
+  if(hash&&d===0&&isDefault()){
+    if(!hash[1]&&n>=6)n++; // Before the gelato stop.
+    if(hash[1]!=='v3-'&&n>=2)n+=2; // Before the two highway waypoints.
+  }
   const i=Math.min(days[d].length,Math.max(1,n))-1;
   if($('modal').open)$('modal').close();
   mapMode=webglFailed||!!hash?.[4];
@@ -159,16 +167,19 @@ function useNextStop(){
 }
 function infoCard(){
   const s=current(),start=useNextStop(),target=start?days[day][1]:s;
+  const dest=target.nav,parking=dest.parking;
+  const address=parking?dest:s.place;
+  const line=parking?dest.name+' · '+dest.addr.replace(/^경북 안동시 /,''):address.addr;
   $('detail').innerHTML=`<div class="detailMain">
     <div class="caption"><b>${s.time}</b><em>${s.kind}</em><span></span>${icon(s.walk?'walk':'car')}${leg(s)}</div>
     <button class="title" id="more" aria-label="${h(s.title)} 상세 정보"><strong>${h(s.title)}</strong>${icon('next')}</button>
     <p>${h(s.desc)}</p>
-    <button class="address" id="copyAddr" title="주소 복사">${icon('pin')}${h(s.place.addr)}${icon('copy')}</button>
+    <button class="address" id="copyAddr" title="${parking?'주차장 ':''}주소 복사" aria-label="${h(line)} 주소 복사">${parking?'<b class="parkBadge">P</b>':icon('pin')}<span>${h(line)}</span>${icon('copy')}</button>
     </div><div class="actions"><div class="pager"><button id="prev" aria-label="이전 일정" ${day===0&&pos===0?'disabled':''}>${icon('prev')}</button>
     <span>${pos+1} <i>/ ${days[day].length}</i></span><button id="next" aria-label="다음 일정" ${day===days.length-1&&pos===days[day].length-1?'disabled':''}>${icon('next')}</button></div>
-    <button class="primary" id="tmap">${icon('arrow')}${start?'다음 장소 T맵':target.id!==target.target||['dosan','bridge','hahoe'].includes(target.id)?'T맵 주차장':'T맵 길안내'}</button></div>`;
-  $('more').onclick=()=>details(false);$('copyAddr').onclick=()=>copy(s.place.addr,'주소를 복사했어요');
-  $('tmap').onclick=()=>{stop();launch(target.nav)};
+    <button class="primary" id="tmap" aria-label="T맵으로 ${h(dest.name)} 길안내">${icon('arrow')}${parking?'T맵 주차장':start?'다음 장소 T맵':'T맵 길안내'}</button></div>`;
+  $('more').onclick=()=>details(false);$('copyAddr').onclick=()=>copy(address.addr,parking?'주차장 주소를 복사했어요':'주소를 복사했어요');
+  $('tmap').onclick=()=>{stop();launch(dest)};
   $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 }
 function dialog(html){
@@ -182,7 +193,10 @@ function details(help){
   const other=s.id!==p.id||s.place.lat!==p.lat||s.place.lng!==p.lng,phone=tel[s.id];
   const start=pos?days[day][pos-1].label:s.label;
   const ref=refs[s.id]||(['mammoth','ricecake','hotel','ssam','obok','riverside','mandu','buyong','yeonmi'].includes(s.id)?refs.trip:null);
-  const note=target.target==='park'?'선성수상길 입구 주차장은 약도 기준 위치예요. 서부리 172-1을 확인하세요.':other&&useNextStop()?'출발 일정에서는 다음 목적지로 안내해요.':other?'차는 주차장에 두고 걸어서 이동해요.':'';
+  const note=useNextStop()?'출발 일정에서는 다음 목적지로 안내해요.':other&&p.parking?
+   (s.id==='wish'?'주차장에서 셔틀과 도보로 이동해요.':s.walk?'같은 주차장에 차를 두고 걸어요.':'주차 후 걸어서 이동해요.'):'';
+  const parkInfo=p.id==='park'?'입구 주차장의 지도상 위치예요. 서부리 172-1을 확인하세요.':
+   p.id==='center'?'유료 · 09~22시 · 최초 30분 500원, 이후 10분당 200원':'';
   dialog(`<div class="kicker">${day+1}일차 · ${s.time} &nbsp; ${s.kind}</div>
     <h2>${help?'T맵 길안내':h(s.title)}</h2>
     <p>${help?'스마트폰에서 이 일정을 열면 T맵 앱으로 연결돼요. 앱이 열리지 않으면 목적지 주소를 복사하거나 아래 지도를 이용하세요.':h(s.info)}</p>
@@ -191,14 +205,17 @@ function details(help){
     ${!help?'<button id="editOne" class="inline">이 일정 편집</button>':''}
     ${s.id==='hanji'&&!help?'<a class="inline" target="_blank" rel="noopener" href="https://andonghanji.com/board/bbs/write.php?bo_table=eventbo">한지 뜨기 예약 신청 '+icon('external')+'</a>':''}
     ${!help&&phone?'<a class="inline" href="tel:'+phone+'">'+icon('phone')+phone+'</a>':''}
+    ${!help&&fuelStops.includes(s.id)?'<div class="diesel"><b>경유 비교 · 12월 30일 조회</b><p>서울만남의광장 1,605원 또는 1,788원/L<br>용인 1,764원/L · 여주 1,756원/L</p><p>서울은 조회처마다 달라요. 출발 전 가격을 확인하세요. 서울이 1,605원이면 50L에 여주보다 7,550원 저렴해요.</p><button class="inline" id="swapFuel">'+(s.id==='mannam'?'여주 주유소로 변경':'서울만남의광장으로 변경')+' '+icon('next')+'</button></div>':''}
     <div class="routeInfo"><small>${!pos&&!useNextStop()?'선택한 장소':h(start)+' → '+h(target.label)}</small><strong>${leg(target)}</strong>
     ${target.extraWalk&&!target.estimated?'<p>주차장 연결 도보 '+target.extraWalk+' m 포함</p>':''}
     ${target.estimated?'<p class="note">길을 불러오지 못했어요. 점선은 방향만 표시해요. T맵에서 길을 확인하세요.</p>':''}
-    <p>${h(p.name)}<br>${h(p.addr)}</p>${note?'<p class="note">'+note+'</p>':''}</div>
+    <p>${p.parking?'<b class="parkBadge">P</b> ':''}<b>${h(p.name)}</b><br>${h(p.addr)}</p>${parkInfo?'<p class="note">'+parkInfo+'</p>':''}${note?'<p class="note">'+note+'</p>':''}
+    ${p.parking&&other&&!useNextStop()?'<p class="note">방문지 · '+h(s.place.name)+'<br>'+h(s.place.addr)+'</p>':''}</div>
     <div class="pair"><button id="copyDest">${icon('copy')}주소 복사</button><a target="_blank" rel="noopener" href="${naver(p)}">네이버 지도 ${icon('external')}</a></div>
     <div class="pair"><a href="${kakao(p)}" target="_blank" rel="noopener">카카오맵 ${icon('external')}</a><a class="primary" href="${tmUrl(p)}">${icon('arrow')}T맵 열기</a></div>
     ${help?'<button class="inline" id="copyLink">이 일정 링크 복사</button>':''}`);
   if($('editOne'))$('editOne').onclick=()=>{$('modal').close();edit(true)};
+  if($('swapFuel'))$('swapFuel').onclick=()=>{$('modal').close();edit(true,s.id==='mannam'?'fuel':'mannam')};
   $('copyDest').onclick=()=>{copy(p.addr,'목적지 주소를 복사했어요');$('copyDest').textContent='복사 완료'};
   if(help)$('copyLink').onclick=()=>{copy(shareUrl(),'링크를 복사했어요');$('copyLink').textContent='링크 복사 완료'}
 }
@@ -215,14 +232,58 @@ function pick(i,auto=false,animate=true,area=false){
   $('geo').hidden=!mapMode;
   if(mapMode){engine?.hide();drawGeo()}
   else engine?.show(day,pos,animate,area);
-  history.replaceState(null,'','#v2-d'+(day+1)+'-s'+(pos+1)+(mapMode?'-road':'')+(sharedToken?'~'+sharedToken:''));
+  history.replaceState(null,'','#v3-d'+(day+1)+'-s'+(pos+1)+(mapMode?'-road':'')+(sharedToken?'~'+sharedToken:''));
 }
-function selectDay(d,i=d===0?1:0,area=true){day=d;showDay();pick(Math.min(i,days[d].length-1),false,false,area)}
+function selectDay(d,i=dayStart(d),area=true){day=d;showDay();pick(Math.min(i,days[d].length-1),false,false,area)}
 function step(n){
   const i=pos+n;
   if(i<0&&day>0)selectDay(day-1,days[day-1].length-1);
   else if(i===days[day].length&&day<days.length-1)selectDay(day+1,0);
-  else pick(i)
+  else if(i>=0&&i<days[day].length)pick(i)
+}
+// Keep listeners on the persistent card. The inner buttons are replaced on each step.
+function enableCardSwipe(card){
+ let start;
+ function reset(){
+  start=null;
+  delete card.dataset.swipe;
+  card.style.removeProperty('--slide')
+ }
+ card.addEventListener('touchstart',e=>{
+  reset();
+  if(e.touches.length!==1||!mobile())return;
+  const t=e.touches[0];
+  start={x:t.clientX,y:t.clientY,id:t.identifier,stop:current(),drag:false}
+ },{passive:true});
+ card.addEventListener('touchmove',e=>{
+  if(!start)return;
+  const t=e.touches[0];
+  if(e.touches.length!==1||t.identifier!==start.id||start.stop!==current())return reset();
+  const dx=t.clientX-start.x,dy=t.clientY-start.y;
+  if(!start.drag){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<10)return;
+   if(Math.abs(dx)<1.4*Math.abs(dy))return reset();
+   start.drag=true;
+   stop()
+  }
+  if(e.cancelable)e.preventDefault();
+  const dir=dx<0?'next':'prev';
+  card.dataset.swipe=dir;
+  const shift=dx*($(dir).disabled ? .06 : .24);
+  card.style.setProperty('--slide',Math.max(-22,Math.min(22,shift))+'px')
+ },{passive:false});
+ card.addEventListener('touchend',e=>{
+  if(!start)return;
+  const t=e.changedTouches[0],s=start;
+  reset();
+  if(e.touches.length||t.identifier!==s.id||s.stop!==current())return;
+  const dx=t.clientX-s.x,dy=t.clientY-s.y;
+  const swipe=Math.abs(dx)>=Math.max(40,Math.min(65,card.clientWidth*.13))&&Math.abs(dx)>1.45*Math.abs(dy);
+  // Suppress the synthetic tap on the title, address or TMAP after a drag.
+  if((s.drag||swipe)&&e.cancelable)e.preventDefault();
+  if(swipe)step(dx<0?1:-1)
+ },{passive:false});
+ card.addEventListener('touchcancel',reset,{passive:true});
 }
 function typeChange(useGeo){
   if(webglFailed&&!useGeo){toast('3D를 표시할 수 없어 실제 경로로 안내해요.');return}
@@ -285,6 +346,7 @@ function geoFit(all){
     paddingBottomRight:[m.right+24,Math.floor(bottom*factor)]});
 }
 await initialize();
+enableCardSwipe($('detail'));
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)selectDay(+b.dataset.d)};
 $('pins').onclick=e=>{const b=e.target.closest('[data-n]');if(b)engine?.choose(+b.dataset.n)};
 $('list').onclick=e=>{const b=e.target.closest('[data-n]');if(b)pick(+b.dataset.n)};
@@ -300,7 +362,7 @@ $('follow').onclick=()=>engine?.follow();
 $('zoomIn').onclick=()=>mapMode?geo?.zoomIn():engine?.scale(1);
 $('zoomOut').onclick=()=>mapMode?geo?.zoomOut():engine?.scale(-1);
 $('fit').onclick=()=>{stop();mapMode?geoFit(true):engine?.reset()};
-$('guide').onclick=()=>dialog(`<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>일정이나 건물을 누르면 그 구간의 도로를 따라 이동해요. 선택된 핀을 한 번 더 누르면 장소 정보와 길안내가 열려요.</p><p>드래그로 지도를 옮기고 두 손가락이나 휠로 확대하세요. 회전 버튼으로 방향을 바꾸고 나침반으로 북쪽을 맞출 수 있어요.</p><p>검은색 Q5나 두 사람을 누르면 재생하거나 멈춰요. 재생 막대를 밀어 원하는 위치로 이동해요. 따라가기를 누르면 움직이는 차나 두 사람을 중심으로 지도가 확대돼요. 안동권은 서울 장거리 구간을 화면 밖으로 두고, 하루 전체는 모든 구간을 보여 줘요.</p><p>주황 실선은 자동차, 분홍 점선은 도보, 보라색 긴 점선은 하회마을 셔틀의 예상 접근로예요. 자주색 점선은 경로를 불러오지 못한 구간의 직선 방향이에요. 파란 선은 같은 날 다른 구간입니다. 주차장부터는 보행로로 이어집니다.</p><p>좌표와 도로는 같은 지리 데이터로 그려요. 지형 높이는 과장했으며 나무와 일반 건물은 장식이에요. 장소 모형과 차량 크기, 재생 속도는 보기 좋게 조절했어요. 경로는 OSRM 예상치로 실제 T맵 안내, 셔틀 운행 및 현장 상황과 다를 수 있어요.</p><p>편집한 일정은 이 브라우저에 저장돼요. 공유 링크에 장소와 메모가 포함되며 보낸 뒤의 수정은 자동 동기화되지 않아요. 직접 검색한 검색어는 Photon, 새 이동 구간의 좌표는 OSRM에 전달돼요.</p><h3>지도 자료</h3><p class="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://project-osrm.org/">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap">지도 오류 제보</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a><br><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://esa-worldcover.org/">ESA WorldCover 2021 v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)<br>지형 및 수면 자료는 격자에 맞춰 단순화했습니다.</p>`);
+$('guide').onclick=()=>dialog(`<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>모바일에서 아래 일정 카드를 왼쪽으로 밀면 다음 일정, 오른쪽으로 밀면 이전 일정이 열려요. P 표시가 보이면 주소 복사와 T맵 모두 주차장을 가리켜요.</p><p>일정이나 건물을 누르면 그 구간의 도로를 따라 이동해요. 선택된 핀을 한 번 더 누르면 장소 정보와 길안내가 열려요.</p><p>드래그로 지도를 옮기고 두 손가락이나 휠로 확대하세요. 회전 버튼으로 방향을 바꾸고 나침반으로 북쪽을 맞출 수 있어요.</p><p>검은색 Q5나 두 사람을 누르면 재생하거나 멈춰요. 재생 막대를 밀어 원하는 위치로 이동해요. 따라가기를 누르면 움직이는 차나 두 사람을 중심으로 지도가 확대돼요. 안동권은 서울과 고속도로 경유지를 화면 밖으로 두고, 하루 전체는 모든 구간을 보여 줘요.</p><p>주황 실선은 자동차, 분홍 점선은 도보, 보라색 긴 점선은 하회마을 셔틀의 예상 접근로예요. 자주색 점선은 경로를 불러오지 못한 구간의 직선 방향이에요. 파란 선은 같은 날 다른 구간입니다. 주차장부터는 보행로로 이어집니다.</p><p>좌표와 도로는 같은 지리 데이터로 그려요. 지형 높이는 과장했으며 나무와 일반 건물은 장식이에요. 장소 모형과 차량 크기, 재생 속도는 보기 좋게 조절했어요. 경로는 OSRM 예상치로 실제 T맵 안내, 셔틀 운행 및 현장 상황과 다를 수 있어요.</p><p>편집한 일정은 이 브라우저에 저장돼요. 공유 링크에 장소와 메모가 포함되며 보낸 뒤의 수정은 자동 동기화되지 않아요. 직접 검색한 검색어는 Photon, 새 이동 구간의 좌표는 OSRM에 전달돼요.</p><h3>지도 자료</h3><p class="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://project-osrm.org/">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap">지도 오류 제보</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a><br><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://esa-worldcover.org/">ESA WorldCover 2021 v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)<br>지형 및 수면 자료는 격자에 맞춰 단순화했습니다.</p>`);
 $('share').onclick=async()=>{
   if(playing)return stop();
   if(navigator.share&&mobile()){try{await navigator.share({title:document.title,url:shareUrl()});return}catch(e){if(e.name==='AbortError')return}}
@@ -314,9 +376,9 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.addEventListener('resize',()=>{if(!mobile())setList(false);if(mapMode)geoFit(false);else engine?.resize()});
-function edit(detail=false){
+function edit(detail=false,substitute=null){
  stop();setList(false);
- openEditor(day,pos,{detail,shared:!!sharedToken,
+ openEditor(day,pos,{detail,substitute,shared:!!sharedToken,
   mine(){history.replaceState(null,'',location.pathname+location.search);location.reload()},
   saved(d,i,stored){
    sharedToken=stored?'':snapshot();engine?.refresh();selectDay(d,i,false);
@@ -329,6 +391,6 @@ if(warning)toast(warning);
 else if(sharedToken)toast('공유받은 일정이에요. 내 일정은 그대로예요.');
 window.addEventListener('hashchange',openSharedStop);
 openSharedStop();
-import('./scene.js?v=plan3').then(async({start3d})=>{
+import('./scene.js?v=drive5').then(async({start3d})=>{
   engine=await start3d(api);$('loading').hidden=true;if(!mapMode)engine.show(day,pos,false,initialArea);
 }).catch(e=>{console.error(e);fail()});

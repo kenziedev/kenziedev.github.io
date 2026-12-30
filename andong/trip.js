@@ -1,13 +1,17 @@
-import {places} from './places.js';
-import {roads} from './roads.js';
+import {places} from './places.js?v=drive5';
+import {roads as originalRoads} from './roads.js';
+import {outbound} from './outbound.js?v=drive5';
 import {routePair} from './reroute.js';
 import {extra} from './connections.js';
+const roads={...originalRoads,...outbound};
 
 // Time, place, pin label, title, category, excerpt, details, optional navigation destination.
 const plan = [
   [
     ['07:00','home','서울 출발','개포상록스타힐스','출발','일원동에서 안동으로 출발해요.','안동까지는 휴게소에서 한 번 쉬는 여유를 두세요.'],
-    ['10:30','aden','아덴','무릉유원지 아덴','카페','강이 보이는 창가에서 커피 한 잔과 오전 업무.','오전 10시부터 문을 열어요. 업무를 마치면 점심 식당으로 이동해요. 시간이 남으면 중정과 테라스도 둘러보세요.'],
+    ['07:35','haebang','해방촌오거리','해방촌오거리','경유지','해방촌에 잠시 들렀다가 경부고속도로로 출발해요.','신흥로와 소월로20길이 만나는 오거리예요. 아침 정체에 따라 도착 시각이 달라질 수 있어요. 다음 카드에서 주유소 이름과 진행 방향을 확인하세요.'],
+    ['09:00','fuel','여주 주유소','여주휴게소 주유소 · 강릉방향','주유','영동고속도로 강릉방향에서 경유를 넣고 잠시 쉬어요.','해방촌을 거치면 개포에서 약 93km예요. 여주분기점 전에 강릉방향 휴게소로 들어가세요. 12월 30일 조회한 경유 가격은 여주 1,756원/L, 용인 1,764원/L였어요. 10분 정도 쉬고 중부내륙고속도로로 이동해요.'],
+    ['11:20','aden','아덴','무릉유원지 아덴','카페','강이 보이는 창가에서 커피 한 잔과 오전 업무.','오전 10시부터 문을 열어요. 해방촌 경유와 주유 시간을 포함한 도착 예상 시각이에요. 오전 업무를 마치고 12시 10분쯤 일직식당으로 이동해요.'],
     ['12:30','iljik','일직식당','일직식당 본점','점심','안동 간고등어구이 정식으로 든든한 첫 끼.','관광단지로 346-29에 있는 본점이에요. 주차 후 대기를 확인하세요. 구이정식은 1인 17,000원, 둘이 34,000원이에요. 조림은 최소 주문 인원을 먼저 물어보세요.'],
     ['12:30','mujumu','무주무손국수','무주무손국수','점심','손국수와 메밀묵밥을 하나씩 나눠 먹어요.','손국수와 메밀묵밥은 각각 9,000원. 저녁 찜닭을 위해 점심은 가볍게 먹고 여유 있게 출발해요.'],
     ['14:00','train','월영열차','월영열차 · 와룡빛터널','체험','옛 철길을 따라 낙동강을 달리고 빛터널을 걸어요.','임청각역에서 왕복 열차표를 구입해요. 성인 열차 3,000원, 터널 입장 5,000원으로 둘이 16,000원이에요. 업무가 길어지면 3시쯤 도착해 현장 운행 시간을 확인하세요. 1월 1일은 휴관이에요.'],
@@ -20,7 +24,7 @@ const plan = [
     ['12:30','memil','메밀꽃피면','메밀꽃피면 · 미오기비빔밥','점심','산나물을 올린 미오기비빔밥으로 가볍게 먹어요.','단품 미오기비빔밥은 1인 9,000원 선이에요. 예약이 필요한 미오기정식과 구분해서 주문하세요. 신정 영업은 전화로 확인하고 쉬는 날이면 같은 골목 민속식당의 청국장 정식도 좋아요.','park'],
     ['13:30','walk','선성수상길','예끼마을 · 선성수상길','산책','안동호 물 위를 걸어 옛 학교 터에서 사진을 남겨요.','선성수상길은 편도 약 1km예요. 풍금이 있는 중간 지점에서 돌아와도 좋아요. 날씨에 따라 통제되면 예끼마을 벽화 골목만 산책해요.','park'],
     ['14:40','dosan','도산서원','도산서원','관광','강을 바라보며 고즈넉한 서원 마당을 거닐어요.','겨울철 입장 마감은 오후 4시 30분이에요. 서원 관람 후 35번 국도로 안동 시내에 돌아가요. 여유가 있으면 가송리 쪽 드라이브도 좋아요.'],
-    ['17:30','galbi','안동본가갈비','안동본가갈비','저녁','생갈비부터 굽고 마늘양념갈비를 맛봐요.','한우 생갈비 1인분과 한우 마늘양념갈비 2인분은 96,000원. 갈비찜과 우거지 된장국도 함께 맛보세요. 신정 영업은 미리 확인하세요.'],
+    ['17:30','galbi','안동본가갈비','안동본가갈비','저녁','생갈비부터 굽고 마늘양념갈비를 맛봐요.','중앙문화의거리 공영주차장에 차를 두고 음식의길을 따라 약 2분 걸어요. 한우 생갈비 1인분과 한우 마늘양념갈비 2인분은 96,000원. 신정 영업은 미리 확인하세요.','center'],
     ['19:40','bridge','월영교','월영교 야경','야경','다리 위를 걷고 밤 8시 미디어아트를 감상해요.','겨울 금~일요일은 20시부터 약 25분간 상영하는 정기 일정이에요. 날씨와 현장 공지를 확인하고 추우면 짧게 산책해요.'],
     ['21:10','hotel','호텔 복귀','스탠포드 호텔 안동','휴식','호텔에서 따뜻하게 하루를 마무리해요.','한지 체험을 할 예정이라면 전화로 예약 여부를 확인해 두세요.']
   ],[
@@ -48,11 +52,16 @@ const options=[
  ['yeonmi','연미사','제비원로 672',36.6064653,128.7061375,'dosan','관광','제비원 석불과 사찰을 조용히 둘러봐요.','이천동 마애여래입상을 함께 볼 수 있어요.'],
  ['buyong','화천서원 · 부용대','풍천면 광덕솔밭길 72',36.54504,128.51825,'dosan','관광','화천서원 앞 주차장에서 부용대 전망대까지 걸어요.','하회마을 강 건너편이라 차로 돌아가요. 전망대는 약 10분 오르막으로, 눈길이면 생략하세요.']
 ];
-const models={};
+const models={mannam:'fuel',yangpyeong:'fuel'};
+export const fuelStops=['fuel','mannam','yangpyeong'];
+Object.assign(tel,{fuel:'031-881-6132',mannam:'02-573-7430',yangpyeong:'031-8027-2175'});
 for(const [id,name,addr,lat,lng,model] of options){
  places[id]={id,name,addr:'경북 안동시 '+addr,lat,lng};models[id]=model;
 }
 export const refs={
+ fuel:['여주 경유 가격 확인','https://www.oilnow.co.kr/gas-station/A0004060'],
+ mannam:['서울만남의광장 경유 가격 확인','https://www.oilnow.co.kr/gas-station/A0011826'],
+ yangpyeong:['양평 원주방향 주유소 안내','https://www.2ydway.co.kr/pages/restarea-gas'],
  iljik:['일직식당 방문자 후기','https://m.place.naver.com/restaurant/15355074/review/visitor'],
  achaga:['아차가 맛과 대기 후기','https://m.blog.naver.com/vipvip1007/224443089666'],
  trip:['안동 맛집과 여행 후기','https://m.blog.naver.com/jh99716/224516231563']
@@ -62,10 +71,13 @@ const dates0=['2026-12-31','2027-01-01','2027-01-02'];
 const origin=[];
 const add=([time,id,label,title,kind,desc,info,target=id],d)=>{
  const key=catalog[id]?id+'-'+d+'-'+time:id;
- catalog[key]={key,id,label,title,kind,desc,info,target,place:places[id],nav:places[target],model:models[id]||id};
+ const transit=id==='home'||id==='haebang'||fuelStops.includes(id);
+ catalog[key]={key,id,label,title,kind,desc,info,target,place:places[id],nav:places[target],model:models[id]||id,transit};
  if(d>=0&&id!=='mujumu')origin.push({date:dates0[d],time,key,mode:'auto',note:''})
 };
 plan.forEach((rows,d)=>rows.forEach(r=>add(r,d)));
+add(['08:00','mannam','서울만남의광장','서울만남의광장 주유소 · 부산방향','주유','경부고속도로 부산방향에서 일찍 주유해요.','해방촌을 거치면 개포에서 약 28km예요. 12월 30일 경유 가격이 조회처에 따라 1,605원과 1,788원으로 달랐어요. 출발 전에 여주 가격과 비교하세요.'],-1);
+add(['09:00','yangpyeong','양평 주유소','양평휴게소 주유소 · 원주방향','주유','광주원주고속도로를 탈 때 들르는 주유소예요.','해방촌을 거치면 개포에서 약 95km예요. 광주원주고속도로 원주방향으로 안내받을 때 골라요. 영동고속도로 여주휴게소와는 다른 경로예요.'],-1);
 for(const [id,name,addr,lat,lng,model,kind,desc,info,target] of options){
  if(!catalog[id])add(['12:00',id,name,name,kind,desc,info,target],-1)
 }
@@ -120,7 +132,11 @@ export function localPlan(){
 export function persist(){
  try{if(isDefault())localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,snapshot());return true}catch{return false}
 }
-const known={...links,...extra};
+const centerWalk=[[36.564709,128.731873],[36.564677,128.732074],[36.564048,128.731892],[36.563766,128.731810]];
+const known={...links,...extra,
+ 'center-galbi':{meters:122.2,points:centerWalk},
+ 'galbi-center':{meters:122.2,points:[...centerWalk].reverse()}
+};
 function leg(from,to,kind,signal){
  const key=from.id+'-'+to.id;
  const ready=known[key];
@@ -151,7 +167,12 @@ export async function build(list,signal,update=()=>{}){
  const groups=keys.map(k=>sorted.filter(r=>r.date===k).map(row=>({...describe(row),...row})));
  const requests=[];
  for(const group of groups)group.forEach((s,i)=>{
-  const a=group[i-1];const legs=connect(a,s,signal);
+  const a=group[i-1];
+  // On foot the car stays where it was parked, including for a custom waypoint.
+  if(a?.nav.parking&&s.mode==='walk'){
+    s.target=a.target;s.nav=a.nav
+  }
+  const legs=connect(a,s,signal);
   requests.push(Promise.all(legs).then(parts=>{
    s.motion=parts;s.estimated=parts.some(l=>l.estimated);
    const ride=parts.find(l=>l.kind==='car');

@@ -103,6 +103,10 @@ em{font-style:normal}
 #detail p{font-size:14px;color:#364d65;font-weight:520;line-height:1.44;letter-spacing:-.02em}
 .address{gap:4px;font-size:12.5px;margin-top:9px;color:#61768d;font-weight:530;text-align:left}
 .address .ico{width:14px;height:14px}
+.address span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.parkBadge{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border-radius:4px;background:#2555af;color:white;font:750 12px/1 var(--family)}
+.diesel{background:#fff2c9;border-radius:10px;padding:13px 15px;margin-top:12px}
+.diesel p{font-size:13px;line-height:1.5;margin:5px 0}
 .actions{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-width:139px;gap:12px}
 .pager{width:100%;justify-content:space-between;gap:6px}
 .pager button{height:37px;width:37px;border:1px solid #dfe7f0;border-radius:12px}
@@ -194,6 +198,13 @@ dialog p{color:var(--text);font-size:15px;line-height:1.6;margin:10px 0}
  #detail p{font-size:13.5px;line-height:1.35}
  .address{margin-top:6px;font-size:12px}
  .actions{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:16px;margin-top:8px}
+ #detail{touch-action:pan-y pinch-zoom;overflow-x:clip}
+ #detail[data-swipe="next"] #next:enabled,#detail[data-swipe="prev"] #prev:enabled{background:var(--sun);border-color:var(--navy)}
+ @media(prefers-reduced-motion:no-preference){
+  #detail .detailMain{transform:translateX(var(--slide,0));transition:transform .16s ease-out}
+  #detail[data-swipe] .detailMain{transition:none;user-select:none;-webkit-user-select:none}
+ }
+ #planner #addDrive{margin-top:8px;background:#fff3c7;border:var(--frame)}
  .pager{width:auto;gap:5px}
  .pager span{white-space:nowrap;font-variant-numeric:tabular-nums;min-width:3em;text-align:center;line-height:1.2}
  .pager button{display:grid;place-items:center;flex:none;width:44px;height:44px;box-shadow:0 3px 0 #b1becf}

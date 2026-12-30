@@ -1,4 +1,4 @@
-import {catalog,rows,describe,dateLabel,fresh,clean,order,build,persist,escape as h,refs} from './trip.js?v=plan3';
+import {catalog,rows,describe,dateLabel,fresh,clean,order,build,persist,escape as h,refs,fuelStops} from './trip.js?v=drive5';
 const $=id=>document.getElementById(id),ui=$('planner');
 const two=n=>String(n).padStart(2,'0');
 const fmt=n=>two(Math.floor(n/60))+':'+two(n%60);
@@ -9,6 +9,7 @@ const phone=()=>matchMedia('(max-width:740px)').matches;
 let draft,active,start,options,undo=[],moving,layer,pinMarker,request,controller,prevSearch=0;
 const cache=new Map();
 const recommended=['iljik','achaga','folk','ricecake','ssam','obok','riverside','mandu','buyong','yeonmi','mujumu'];
+const highway=['haebang',...fuelStops];
 const txt=r=>r.key==='custom'?r.pin.name||'새 장소':catalog[r.key].title;
 function message(text,bad=false){
  $('feedback').textContent=text;$('feedback').classList.toggle('bad',bad)
@@ -43,6 +44,7 @@ function timeline(scroll=false){
  <button data-move="1" title="한 칸 아래로" aria-label="${h(txt(r))} 아래로" ${i===draft.length-1?'disabled':''}>↓</button></div>`).join('');
  if(scroll)$('edList').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
  $('deleteStop').disabled=draft.length<2;
+ $('addDrive').hidden=!(d===dates[0]&&draft[0].key==='home'&&draft[1]?.key==='aden'&&draft[1].date===d&&!draft.some(r=>r.date===d&&highway.includes(r.key)));
 }
 function scheduleHint(){
  const d=new Date(active.date+'T00:00:00Z'),day=d.getUTCDay(),t=active.time;
@@ -68,9 +70,10 @@ function draw(scroll=true){
  $('fields').scrollTop=0;
  $('whenDate').value=active.date;$('whenTime').value=active.time;
  const make=k=>'<option value="'+k+'">'+h(catalog[k].title)+(catalog[k].id==='hotel'||catalog[k].id==='home'?' · '+catalog[k].kind:'')+'</option>';
- $('placeKey').innerHTML='<option value="custom">직접 지정 · 검색 / 지도</option><optgroup label="후기와 식사 대안">'+recommended.map(make).join('')+'</optgroup><optgroup label="여행 장소">'+Object.keys(catalog).filter(k=>!recommended.includes(k)).map(make).join('')+'</optgroup>';
+ $('placeKey').innerHTML='<option value="custom">직접 지정 · 검색 / 지도</option><optgroup label="서울 경유지와 주유소">'+highway.map(make).join('')+'</optgroup><optgroup label="후기와 식사 대안">'+recommended.map(make).join('')+'</optgroup><optgroup label="여행 장소">'+Object.keys(catalog).filter(k=>!recommended.includes(k)&&!highway.includes(k)).map(make).join('')+'</optgroup>';
  $('placeKey').value=active.key;$('mode').value=active.mode;$('memo').value=active.note;
- $('edAddress').textContent=active.key==='custom'?'':describe(active).place.addr;
+ const {place,nav}=describe(active);
+ $('edAddress').textContent=active.key==='custom'?'':nav.parking?'주차 · '+nav.name+' · '+nav.addr:place.addr;
  $('manual').hidden=active.key!=='custom';$('customBtn').hidden=active.key==='custom';
  if(active.key==='custom'){
    const p=active.pin;$('findName').value='';$('results').replaceChildren();
@@ -91,7 +94,12 @@ function draw(scroll=true){
 }
 function choosePlace(k){
  if(k===active.key)return;
- mark();active.key=k;active.note='';
+ mark();
+ if(fuelStops.includes(active.key)&&fuelStops.includes(k)){
+  const usual=key=>key==='mannam'?'08:00':'09:00';
+  if(active.time===usual(active.key)){active.time=usual(k);draft.sort(order)}
+ }
+ active.key=k;active.note='';
  if(k==='custom')active.pin={name:'',addr:'',lat:null,lng:null};else delete active.pin;
  draw(false);message(k==='custom'?'검색 결과를 고르거나 지도를 눌러 핀을 놓으세요.':'장소가 바뀌었어요. 저장하면 경로가 갱신돼요.');
  if(k==='custom')$('findName').focus()
@@ -194,6 +202,7 @@ export function openEditor(day,index,config){
  $('revertMine').hidden=!config.shared;
  ui.showModal();showForm(Boolean(config.detail));draw();
  message(config.shared?'공유받은 일정입니다. 저장하면 이 브라우저의 내 일정이 바뀌어요.':'이 브라우저에 저장돼요. 공유 링크에는 장소와 메모도 포함돼요.')
+ if(config.substitute)choosePlace(config.substitute);
 }
 ui.oncancel=e=>{e.preventDefault();exit()};
 $('closePlan').onclick=exit;$('savePlan').onclick=commit;
@@ -240,6 +249,19 @@ for(const field of ['latField','lngField'])$(field).onchange=()=>{
  const lat=$('latField').valueAsNumber,lng=$('lngField').valueAsNumber;
  if(pin(lat,lng,true))layer?.setView([lat,lng],17);
  else{active.pin.lat=active.pin.lng=null;pinMarker?.remove()}
+};
+$('addDrive').onclick=()=>{
+ const [home,cafe]=draft;
+ const [hr,min]=home.time.split(':').map(Number),startMin=hr*60+min;
+ if(startMin+120>=1440){message('해방촌과 주유 일정이 들어갈 수 있도록 출발 시각을 앞당겨 주세요.',true);return}
+ mark();
+ const additions=fresh().filter(r=>['haebang','fuel'].includes(r.key));
+ for(const r of additions){
+  r.date=home.date;r.time=fmt(startMin+(r.key==='haebang'?35:120))
+ }
+ if(home.time==='07:00'&&cafe.time==='10:30')cafe.time='11:20';
+ draft.push(...additions);draft.sort(order);active=additions[1];draw();
+ message('경유지를 추가했어요. 아덴 도착 시각을 확인한 뒤 저장하세요.')
 };
 $('addStop').onclick=()=>{
  mark();const [h,m]=active.time.split(':').map(Number);

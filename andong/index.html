@@ -9,9 +9,9 @@
 <link rel="icon" href="./mark.svg?v=plan3" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="./style.css?v=pager4">
+<link rel="stylesheet" href="./style.css?v=drive5">
 <link rel="stylesheet" href="./planner.css?v=plan3">
-<link rel="modulepreload" href="./scene.js?v=plan3">
+<link rel="modulepreload" href="./scene.js?v=drive5">
 </head>
 <body>
 <main>
@@ -58,7 +58,7 @@
     <div id="list" aria-label="시간별 일정"></div>
     <div id="summary"></div>
   </aside>
-  <div id="detail" class="glass" aria-live="polite"></div>
+  <div id="detail" class="glass" aria-label="일정 카드. 왼쪽으로 밀면 다음 일정, 오른쪽으로 밀면 이전 일정" aria-live="polite"></div>
   <button id="shade" hidden aria-label="일정표 닫기"></button>
 </main>
 <dialog id="planner" aria-labelledby="edHeading">
@@ -69,6 +69,7 @@
     <div id="agendaDays" aria-label="편집 날짜"></div>
     <div class="edSub">화살표나 드래그로 순서를 바꿔요.</div>
     <div id="edList"></div>
+    <button id="addDrive" hidden>해방촌·주유 경유 추가</button>
     <button id="addStop">＋ 일정 추가</button>
    </div>
    <div id="fields">
@@ -102,6 +103,6 @@
 <div id="toast" role="status"></div>
 <noscript>여행 지도는 자바스크립트를 켜야 볼 수 있어요.</noscript>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script type="module" src="./app.js?v=plan3"></script>
+<script type="module" src="./app.js?v=drive5"></script>
 </body>
 </html>

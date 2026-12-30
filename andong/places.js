@@ -6,6 +6,34 @@ export const places = {
     "lat": 37.48837325,
     "lng": 127.07629356
   },
+  "haebang": {
+    "id": "haebang",
+    "name": "해방촌오거리",
+    "addr": "서울 용산구 신흥로 90 앞",
+    "lat": 37.545845,
+    "lng": 126.985296
+  },
+  "fuel": {
+    "id": "fuel",
+    "name": "여주휴게소 주유소 (강릉방향)",
+    "addr": "경기 여주시 가남읍 여주남로 722",
+    "lat": 37.2384132,
+    "lng": 127.571402
+  },
+  "mannam": {
+    "id": "mannam",
+    "name": "서울만남의광장 주유소 (부산방향)",
+    "addr": "서울 서초구 양재대로12길 73-71",
+    "lat": 37.4594832,
+    "lng": 127.0431051
+  },
+  "yangpyeong": {
+    "id": "yangpyeong",
+    "name": "양평휴게소 주유소 (원주방향)",
+    "addr": "경기 양평군 양동면 송석2길 52",
+    "lat": 37.3955758,
+    "lng": 127.7265593
+  },
   "aden": {
     "id": "aden",
     "name": "무릉유원지 아덴",
@@ -22,7 +50,8 @@ export const places = {
   },
   "train": {
     "id": "train",
-    "name": "월영열차 임청각역 매표소",
+    "name": "임청각 주차장",
+    "parking": true,
     "addr": "경북 안동시 법흥동 26-6",
     "lat": 36.564293,
     "lng": 128.742943
@@ -44,6 +73,7 @@ export const places = {
   "market": {
     "id": "market",
     "name": "안동구시장 공영주차장",
+    "parking": true,
     "addr": "경북 안동시 퇴계로 66",
     "lat": 36.56504669,
     "lng": 128.726554
@@ -72,6 +102,7 @@ export const places = {
   "park": {
     "id": "park",
     "name": "선성수상길 입구 주차장",
+    "parking": true,
     "addr": "경북 안동시 도산면 서부리 172-1",
     "lat": 36.69804,
     "lng": 128.81366
@@ -79,9 +110,18 @@ export const places = {
   "dosan": {
     "id": "dosan",
     "name": "도산서원 제1주차장",
+    "parking": true,
     "addr": "경북 안동시 도산면 토계리 673-1",
     "lat": 36.72862054,
     "lng": 128.8402918
+  },
+  "center": {
+    "id": "center",
+    "name": "중앙문화의거리 공영주차장",
+    "addr": "경북 안동시 음식의길 29",
+    "parking": true,
+    "lat": 36.564664,
+    "lng": 128.731862
   },
   "galbi": {
     "id": "galbi",
@@ -93,6 +133,7 @@ export const places = {
   "bridge": {
     "id": "bridge",
     "name": "월영교 공영주차장",
+    "parking": true,
     "addr": "경북 안동시 상아동 502-1",
     "lat": 36.57674613,
     "lng": 128.7582418
@@ -114,6 +155,7 @@ export const places = {
   "hahoe": {
     "id": "hahoe",
     "name": "하회마을 제1주차장",
+    "parking": true,
     "addr": "경북 안동시 풍천면 하회리 254",
     "lat": 36.55084409,
     "lng": 128.5294195

@@ -1,6 +1,6 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 import {atlas,landscape,model,cap,mix,xy,point} from './village.js?v=pixel';
-import {landmark,walker,vehicle} from './icons3d.js?v=plan3';
+import {landmark,walker,vehicle} from './icons3d.js?v=drive5';
 
 const $=s=>document.getElementById(s), TAU=2*Math.PI;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
@@ -78,12 +78,12 @@ export async function start3d(api){
  }
  function fit(mode,one=null){
    const p=[],stops=days[day];
-   const include=i=>mode==='day'||(mode==='leg'?i===active():stops[i].id!=='home'&&stops[i-1].id!=='home');
+   const include=i=>mode==='day'||(mode==='leg'?i===active():!stops[i].transit&&!stops[i-1].transit);
    if(one)p.push(...one.pts);
    else{
     stops.forEach((s,i)=>{
      if(i&&include(i))for(const l of journeys[day][i].parts)p.push(...l.pts);
-     if(mode==='day'||(mode==='area'?s.id!=='home':i===active()||i===active()-1))p.push(positions[day][i]);
+     if(mode==='day'||(mode==='area'?!s.transit:i===active()||i===active()-1))p.push(positions[day][i]);
     });
    }
    if(!p.length)p.push(positions[day][sel]);

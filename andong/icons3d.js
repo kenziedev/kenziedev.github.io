@@ -369,6 +369,64 @@ function wishingTree(b){
     b(x,y,2,1,2.5,.55,ribbons[Math.floor(x+10)%6]);
   }
 }
+function haebang(b){
+  // The stepped lane climbs between the brick houses towards Namsan.
+  b(0,0,0,18,1,13,ink);
+  b(0,1,-3.4,17.8,3.4,6.2,slate);
+  b(0,4.4,-3.4,17.8,.6,6.2,snow);
+  for(let i=0;i<5;i++){
+    b(0,1,5.55-i*1.42,4.8,.8*(i+1),1.42,tile);
+    b(0,1.55+i*.8,5.55-i*1.42,4.8,.25,1.42,ice);
+  }
+  for(const [x,y,z,wall,roof] of [[-5.6,1,2.4,cream,coral],[5.6,1,2.4,sienna,lake],[5.6,5,-3.4,brass,jade]]){
+    const h=at(b,x,y,z);
+    h(0,0,0,6,5,5.4,wall);
+    h(0,5,0,6.7,1.2,6,roof);
+    h(0,6.2,0,6,.5,5.6,snow);
+    h(-1.3,0,2.75,1.8,3.6,.35,walnut);
+    h(1.2,1.4,2.75,2,2.3,.35,butter);
+    h(1.2,1.4,3,.35,2.3,.2,wood);
+    h(-3,1.5,0,.3,2.2,2.7,sky);
+  }
+  fir(at(b,-6.7,5,-3.3,.7));
+  const t=at(b,-1.7,5,-3.5);
+  t(0,0,0,3.4,2,3.4,ice);
+  t(0,2,0,1.9,5,1.9,snow);
+  t(0,7,0,4,1,4,coral);
+  t(0,8,0,6.3,2,5.6,ink);
+  for(const x of [-2,0,2])t(x,8.3,2.85,1.25,1.3,.3,sky);
+  t(0,10,0,6.5,.8,5.8,snow);
+  t(0,10.8,0,4,1,4,coral);
+  for(let i=0;i<4;i++)t(0,11.8+i,0,1.1,1,1.1,i%2?coral:snow);
+}
+function fuelStop(b){
+  b(0,0,0,19,1,13,slate);
+  b(0,1,0,18,.5,12,ice);
+  for(const s of both){
+    b(6*s,1.5,-3.8,2,8.5,2,cream);
+    b(6*s,1.5,-3.8,2.3,2,2.3,ruby);
+    const p=at(b,4.8*s,1.5,2);
+    p(0,0,0,5.8,.8,4.2,ink);
+    p(0,.8,0,4.1,3.2,3.6,coral);
+    p(0,4,0,4.5,3.4,3.8,snow);
+    p(0,4.6,1.93,3.4,2,.4,ink);
+    p(0,5.3,2.18,2.2,.7,.2,mint);
+    p(0,7.4,0,4.6,.7,3.8,butter);
+    // Nozzle and looped hose on the outer edge of each pump.
+    p(2.9*s,5.8,0,1.6,.7,.9,ink);
+    p(3.6*s,1.6,0,.7,4.7,.9,ink);
+    p(2.8*s,1.6,0,1.7,.7,.9,ink);
+    p(2.3*s,2.2,0,.8,1.8,1.2,jade);
+  }
+  b(0,10,-.4,20,.9,12,ruby);
+  b(0,10.9,-.4,20,1.8,12,coral);
+  b(0,12.7,-.4,20,.6,12,butter);
+  b(0,13.3,-.4,19.6,.5,11.6,snow);
+  // Pixel droplet on the fascia.
+  b(0,9.8,5.9,6,6.5,1.3,ink);
+  for(const [y,w] of [[10.5,2.6],[11.6,4.2],[13,2.7],[14.3,1.2]])b(0,y,6.7,w,1.4,.6,butter);
+  b(-.9,11.9,7.05,.8,.8,.2,snow);
+}
 function parking(b){
   fir(at(b,-6,0,-2,.95));fir(at(b,6,0,-3,.71));
   b(0,0,0,1.5,8,1.5,slate);
@@ -385,6 +443,8 @@ export function landmark(id,box){
   const b=grid(box);
   switch(id){
     case 'home': return towers(at(b,0,0,0,.95),false);
+    case 'haebang': return haebang(b);
+    case 'fuel': return fuelStop(b);
     case 'hotel': return towers(at(b,0,0,0,.92),true);
     case 'aden': return cafe(b);
     case 'train': return train(at(b,0,0,0,.96));
