@@ -1,5 +1,5 @@
-import {days,dates,tel,refs,isoDates,build,fresh,localPlan,snapshot,decode,escape as h,isDefault,fuelStops} from './trip.js?v=drive5';
-import {openEditor} from './planner.js?v=drive5';
+import {days,dates,tel,refs,isoDates,build,fresh,localPlan,snapshot,decode,escape as h,isDefault,fuelStops} from './trip.js?v=early545';
+import {openEditor} from './planner.js?v=early545';
 const $=id=>document.getElementById(id);
 const icons={
  cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',

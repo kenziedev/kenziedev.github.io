@@ -1,4 +1,4 @@
-import {catalog,rows,describe,dateLabel,fresh,clean,order,build,persist,escape as h,refs,fuelStops} from './trip.js?v=drive5';
+import {catalog,rows,describe,dateLabel,fresh,clean,order,build,persist,escape as h,refs,fuelStops} from './trip.js?v=early545';
 const $=id=>document.getElementById(id),ui=$('planner');
 const two=n=>String(n).padStart(2,'0');
 const fmt=n=>two(Math.floor(n/60))+':'+two(n%60);
@@ -96,7 +96,8 @@ function choosePlace(k){
  if(k===active.key)return;
  mark();
  if(fuelStops.includes(active.key)&&fuelStops.includes(k)){
-  const usual=key=>key==='mannam'?'08:00':'09:00';
+  const legacy=draft.some(r=>r.date===active.date&&r.key==='home'&&r.time==='07:00');
+  const usual=key=>legacy?(key==='mannam'?'08:00':'09:00'):catalog[key].defaultTime;
   if(active.time===usual(active.key)){active.time=usual(k);draft.sort(order)}
  }
  active.key=k;active.note='';
@@ -259,7 +260,8 @@ $('addDrive').onclick=()=>{
  for(const r of additions){
   r.date=home.date;r.time=fmt(startMin+(r.key==='haebang'?35:120))
  }
- if(home.time==='07:00'&&cafe.time==='10:30')cafe.time='11:20';
+ if(cafe.time==='10:30'&&home.time===catalog.home.defaultTime)cafe.time=catalog.aden.defaultTime;
+ if(cafe.time==='10:30'&&home.time==='07:00')cafe.time='11:20';
  draft.push(...additions);draft.sort(order);active=additions[1];draw();
  message('경유지를 추가했어요. 아덴 도착 시각을 확인한 뒤 저장하세요.')
 };
