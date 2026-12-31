@@ -162,7 +162,8 @@ function connect(a,b,signal){
  if(b.id==='wish')seq.push({...links['hahoe-bus'],kind:'bus'},{...links['bus-wish'],kind:'walk'});
  return seq.length?seq:[move(a.place,b.place,'walk')]
 }
-export async function build(list,signal,update=()=>{}){
+// Keep the current map intact until a shared save succeeds or a refresh is accepted.
+export async function prepare(list,signal,update=()=>{}){
  const sorted=clean(list),keys=[...new Set(sorted.map(r=>r.date))];
  const groups=keys.map(k=>sorted.filter(r=>r.date===k).map(row=>({...describe(row),...row})));
  const requests=[];
@@ -189,5 +190,10 @@ export async function build(list,signal,update=()=>{}){
  });
  await Promise.all(requests);
  if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
- rows.splice(0,rows.length,...sorted);isoDates.splice(0,isoDates.length,...keys);dates.splice(0,dates.length,...keys.map(dateLabel));days.splice(0,days.length,...groups);
+ return ()=>{
+  rows.splice(0,rows.length,...sorted);isoDates.splice(0,isoDates.length,...keys);dates.splice(0,dates.length,...keys.map(dateLabel));days.splice(0,days.length,...groups);
+ }
+}
+export async function build(...args){
+ const apply=await prepare(...args);apply()
 }

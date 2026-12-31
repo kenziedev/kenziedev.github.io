@@ -1,5 +1,6 @@
-import {days,dates,tel,refs,isoDates,build,fresh,localPlan,snapshot,decode,escape as h,isDefault,fuelStops} from './trip.js?v=early545';
-import {openEditor} from './planner.js?v=early545';
+import {days,dates,tel,refs,isoDates,rows,build,prepare,fresh,localPlan,snapshot,decode,escape as h,isDefault,fuelStops} from './trip.js?v=together1';
+import {openEditor} from './planner.js?v=together1';
+import {connect,newToken,recent} from './together.js?v=together1';
 const $=id=>document.getElementById(id);
 const icons={
  cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
@@ -29,19 +30,45 @@ const leg=s=>s.estimated?'경로 미확인 · 직선 표시':s.road?s.road.km.to
 const current=()=>days[day][pos],encode=encodeURIComponent;
 let initialArea=!location.hash,day=0,pos=1,mapMode=false,engine,playing=false,timer,idToast,webglFailed=false;
 let sharedToken=location.hash.split('~')[1]||'';
-let warning='';
+let warning='',room=null,version=0,pending=null,connected=false,roomError='';
+function syncStatus(ok){
+ connected=ok;
+ $('share').dataset.sync=ok?'on':'off';
+ $('share').title=ok?'함께 편집 중 · 링크 공유':'연결 재시도 중';
+ if($('syncStatus'))$('syncStatus').textContent=ok?'함께 편집 중':'연결 재시도 중'
+}
+function accept(revision){
+ version=revision.version;room.remember(revision);syncStatus(true)
+}
+function goPrivate(){
+ history.replaceState(null,'',location.pathname+location.search);location.reload()
+}
 async function initialize(){
  let list=localPlan();
- if(sharedToken){
+ if(sharedToken.startsWith('live.')){
+  $('loading').textContent='공동 일정을 불러오고 있어요…';
+  try{
+   room=await connect(sharedToken);
+   const revision=await room.read();
+   list=revision.list;accept(revision)
+  }catch(e){
+   const last=await room?.cached();
+   if(last){
+    version=last.version;list=last.list;syncStatus(false);
+    warning='연결을 재시도하고 있어요. 마지막으로 확인한 일정이에요.'
+   }else{
+    room=null;roomError=e.message;list=fresh()
+   }
+  }
+ }else if(sharedToken){
   try{list=sharedToken==='default'?fresh():decode(sharedToken)}catch{sharedToken='';history.replaceState(null,'',location.href.split('~')[0]);warning='공유 링크가 손상되어 내 일정을 열었어요.'}
  }
  let n=0;
  await build(list,undefined,()=>{$('loading').textContent='이동 경로 확인 중 · '+(++n)+' / '+list.length});
  $('loading').textContent='눈 덮인 안동으로 가는 중…';
 }
-function shareUrl(){
- const url=location.href.split('~')[0];
- return url+'~'+(isDefault()?'default':snapshot())
+function shareUrl(live=!!room){
+ return location.href.split('~')[0]+'~'+(live?room.token:isDefault()?'default':snapshot())
 }
 function dayStart(d){
   if(d!==0)return 0;
@@ -49,7 +76,7 @@ function dayStart(d){
   return cafe>0&&days[d].slice(0,cafe).every(s=>s.transit)?cafe:Math.min(1,days[d].length-1)
 }
 function openSharedStop(){
-  if((location.hash.split('~')[1]||'')!==sharedToken&&location.hash.includes('~')){location.reload();return}
+  if((location.hash.split('~')[1]||'')!==sharedToken&&(room||location.hash.includes('~'))){location.reload();return}
   const hash=/^#(v[23]-)?d(\d+)-s(\d+)(-road)?$/.exec(location.hash.split('~')[0]);
   const d=hash?Math.min(days.length,Math.max(1,+hash[2]))-1:0;
   let n=hash?+hash[3]:dayStart(d)+1;
@@ -74,8 +101,8 @@ function toast(s){
   idToast=setTimeout(()=>$('toast').classList.remove('open'),3200)
 }
 async function copy(t,note){
-  try{await navigator.clipboard.writeText(t);toast(note)}
-  catch{const a=document.createElement('textarea');a.value=t;($('modal').open?$('modal'):document.body).append(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?note:t)}
+  try{await navigator.clipboard.writeText(t);toast(note);return true}
+  catch{const a=document.createElement('textarea');a.value=t;($('modal').open?$('modal'):document.body).append(a);a.select();const ok=document.execCommand('copy');a.remove();if(ok)toast(note);else window.prompt('아래 내용을 복사해 주세요.',t);return ok}
 }
 function setList(open){
   document.body.classList.toggle('openlist',open);$('shade').hidden=!open;
@@ -95,7 +122,7 @@ function showDay(){
   $('play').disabled=days[day].length===1;
   document.body.classList.toggle('single',days[day].length===1);
   $('editPlan').classList.toggle('modified',!isDefault());
-  $('editPlan').title=sharedToken?'공유받은 일정 편집':'일정 편집';
+  $('editPlan').title=room?'공동 일정 편집':sharedToken?'공유받은 일정 편집':'일정 편집';
   $('days').innerHTML=dates.map((d,i)=>'<button data-d="'+i+'" aria-pressed="'+(i===day)+'"><strong>'+(i+1)+'일차</strong><span>'+d+'</span></button>').join('');
   const stops=days[day];
   $('count').textContent=stops.length;
@@ -108,8 +135,8 @@ function showDay(){
 function updatePlay(){
   $('play').innerHTML=icon(playing?'pause':'play')+(playing?'일시정지':'동선 재생');
   $('play').setAttribute('aria-pressed',playing);engine?.play(playing);
-  $('share').innerHTML=icon(playing?'pause':'share');
-  $('share').setAttribute('aria-label',playing?'일시정지':'여행 일정 공유')
+  $('share').innerHTML=icon(playing?'pause':'share')+(playing?'':'<span>'+(room?'공동 일정':'공유')+'</span>');
+  $('share').setAttribute('aria-label',playing?'일시정지':room?'공동 일정 공유':'여행 일정 공유')
 }
 function stop(){clearTimeout(timer);playing=false;engine?.pause();updatePlay()}
 function advanceDay(){
@@ -213,7 +240,7 @@ function details(help){
     ${p.parking&&other&&!useNextStop()?'<p class="note">방문지 · '+h(s.place.name)+'<br>'+h(s.place.addr)+'</p>':''}</div>
     <div class="pair"><button id="copyDest">${icon('copy')}주소 복사</button><a target="_blank" rel="noopener" href="${naver(p)}">네이버 지도 ${icon('external')}</a></div>
     <div class="pair"><a href="${kakao(p)}" target="_blank" rel="noopener">카카오맵 ${icon('external')}</a><a class="primary" href="${tmUrl(p)}">${icon('arrow')}T맵 열기</a></div>
-    ${help?'<button class="inline" id="copyLink">이 일정 링크 복사</button>':''}`);
+    ${help?'<button class="inline" id="copyLink">'+(room?'공동 편집 링크 복사':'이 일정 링크 복사')+'</button>':''}`);
   if($('editOne'))$('editOne').onclick=()=>{$('modal').close();edit(true)};
   if($('swapFuel'))$('swapFuel').onclick=()=>{$('modal').close();edit(true,s.id==='mannam'?'fuel':'mannam')};
   $('copyDest').onclick=()=>{copy(p.addr,'목적지 주소를 복사했어요');$('copyDest').textContent='복사 완료'};
@@ -345,6 +372,92 @@ function geoFit(all){
     paddingTopLeft:[m.left+38,Math.floor(top*factor)],
     paddingBottomRight:[m.right+24,Math.floor(bottom*factor)]});
 }
+function sharePanel(created=false){
+ const last=recent();
+ dialog(`<div class="kicker" id="syncStatus">${room?(connected?'함께 편집 중':'연결 재시도 중'):'일정 공유'}</div>
+  <h2>${created?'공동 일정이 생겼어요':room?'우리 여행 일정':'같이 여행 계획 짜기'}</h2>
+  <div class="collab">
+   <p>${room?'이 링크를 보내면 둘이 같은 일정을 편집할 수 있어요.':'지금 보고 있는 일정으로 공동 일정을 만들어요. 내 일정은 그대로 남아요.'} 저장하면 상대방 지도에도 자동으로 반영돼요.</p>
+   <p class="linkWarning">링크를 가진 누구나 장소와 메모를 보고 수정할 수 있어요. 함께 갈 사람에게만 보내세요.</p>
+   ${room?`<div class="pair">
+    ${navigator.share?`<button class="primary" id="sendRoom">${icon('share')}공유하기</button>`:''}
+    <button id="copyRoom">${icon('copy')}링크 복사</button></div>`:
+   `<button id="createRoom" class="primary">함께 편집 링크 만들기</button>
+    ${last?'<button class="inline" id="reopenRoom">최근 공동 일정 열기 →</button>':''}`}
+   <div id="roomNotice" role="status"></div>
+  </div>
+  <button class="inline" id="copySnapshot">${icon('copy')}현재 일정만 복사</button>
+  ${room?'<button class="inline" id="myPlan">내 일정으로</button>':''}
+  <p class="snapshotHelp">복사본 링크에는 장소와 메모가 포함돼요. 이후 수정은 공유되지 않아요.</p>`);
+ const copyButton=(id,live)=>$(id).onclick=async e=>{
+  const button=e.currentTarget;
+  if(await copy(shareUrl(live),'링크를 복사했어요'))button.textContent=live?'링크 복사 완료':'복사본 링크 복사 완료'
+ };
+ copyButton('copySnapshot',false);
+ if(room){
+  $('myPlan').onclick=goPrivate;
+  copyButton('copyRoom',true);
+  if($('sendRoom'))$('sendRoom').onclick=async()=>{
+   try{await navigator.share({title:'안동 겨울여행 · 함께 편집',url:shareUrl()})}
+   catch(e){if(e.name!=='AbortError'&&$('roomNotice'))$('roomNotice').textContent='링크 복사 버튼을 이용해 주세요.'}
+  };
+  return
+ }
+ if(last)$('reopenRoom').onclick=()=>{location.hash='v3-d1-s1~'+last};
+ $('createRoom').onclick=async e=>{
+  const button=e.currentTarget;
+  button.disabled=true;button.textContent='공동 일정 만드는 중…';
+  if(last)$('reopenRoom').disabled=true;
+  try{
+   const next=await connect(newToken());
+   const revision=await next.write(rows,0);
+   if(!$('modal').open||$('createRoom')!==button)return;
+   room=next;sharedToken=room.token;accept(revision);
+   history.replaceState(null,'',shareUrl());
+   $('editPlan').title='공동 일정 편집';
+   updatePlay();watchRoom();sharePanel(true)
+  }catch(e){
+   if($('createRoom')!==button)return;
+   button.disabled=false;button.textContent='다시 만들기';
+   if(last)$('reopenRoom').disabled=false;
+   $('roomNotice').textContent=e.message
+  }
+ }
+}
+async function refreshRoom(force=false){
+ if(!room||pending||(!force&&(document.hidden||$('planner').open||$('modal').open)))return;
+ const ctrl=pending=new AbortController();
+ try{
+  const revision=await room.read(version);
+  if(ctrl.signal.aborted)return;
+  if(!revision){syncStatus(true);return}
+  const apply=await prepare(revision.list,ctrl.signal);
+  if(ctrl.signal.aborted||(!force&&($('planner').open||$('modal').open)))return;
+  // Retain this viewer's place, even if another stop was inserted ahead of it.
+  const prev=current(),date=prev.date;
+  const match=s=>s.key===prev.key&&(s.key!=='custom'||(s.pin.lat===prev.pin.lat&&s.pin.lng===prev.pin.lng));
+  apply();accept(revision);
+  const same=days.flat().filter(match);
+  const target=same.find(s=>s.date===date&&s.time===prev.time)||same.find(s=>s.date===date)||same[0];
+  const d=target?isoDates.indexOf(target.date):isoDates.includes(date)?isoDates.indexOf(date):Math.min(day,days.length-1);
+  engine?.refresh();selectDay(d,target?days[d].indexOf(target):pos,false);
+  toast('공동 일정이 업데이트됐어요.')
+ }catch(e){
+  if(ctrl.signal.aborted)return;
+  if(connected&&!force)toast('연결을 재시도하고 있어요. 마지막으로 확인한 일정이에요.');
+  syncStatus(false);
+  if(force)throw e
+ }finally{if(pending===ctrl)pending=null}
+}
+function watchRoom(){
+ const check=()=>refreshRoom();
+ setInterval(check,5000);
+ window.addEventListener('focus',check);
+ window.addEventListener('online',check);
+ document.addEventListener('visibilitychange',check);
+ $('planner').addEventListener('close',check);
+ $('modal').addEventListener('close',check)
+}
 await initialize();
 enableCardSwipe($('detail'));
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)selectDay(+b.dataset.d)};
@@ -362,12 +475,8 @@ $('follow').onclick=()=>engine?.follow();
 $('zoomIn').onclick=()=>mapMode?geo?.zoomIn():engine?.scale(1);
 $('zoomOut').onclick=()=>mapMode?geo?.zoomOut():engine?.scale(-1);
 $('fit').onclick=()=>{stop();mapMode?geoFit(true):engine?.reset()};
-$('guide').onclick=()=>dialog(`<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>모바일에서 아래 일정 카드를 왼쪽으로 밀면 다음 일정, 오른쪽으로 밀면 이전 일정이 열려요. P 표시가 보이면 주소 복사와 T맵 모두 주차장을 가리켜요.</p><p>일정이나 건물을 누르면 그 구간의 도로를 따라 이동해요. 선택된 핀을 한 번 더 누르면 장소 정보와 길안내가 열려요.</p><p>드래그로 지도를 옮기고 두 손가락이나 휠로 확대하세요. 회전 버튼으로 방향을 바꾸고 나침반으로 북쪽을 맞출 수 있어요.</p><p>검은색 Q5나 두 사람을 누르면 재생하거나 멈춰요. 재생 막대를 밀어 원하는 위치로 이동해요. 따라가기를 누르면 움직이는 차나 두 사람을 중심으로 지도가 확대돼요. 안동권은 서울과 고속도로 경유지를 화면 밖으로 두고, 하루 전체는 모든 구간을 보여 줘요.</p><p>주황 실선은 자동차, 분홍 점선은 도보, 보라색 긴 점선은 하회마을 셔틀의 예상 접근로예요. 자주색 점선은 경로를 불러오지 못한 구간의 직선 방향이에요. 파란 선은 같은 날 다른 구간입니다. 주차장부터는 보행로로 이어집니다.</p><p>좌표와 도로는 같은 지리 데이터로 그려요. 지형 높이는 과장했으며 나무와 일반 건물은 장식이에요. 장소 모형과 차량 크기, 재생 속도는 보기 좋게 조절했어요. 경로는 OSRM 예상치로 실제 T맵 안내, 셔틀 운행 및 현장 상황과 다를 수 있어요.</p><p>편집한 일정은 이 브라우저에 저장돼요. 공유 링크에 장소와 메모가 포함되며 보낸 뒤의 수정은 자동 동기화되지 않아요. 직접 검색한 검색어는 Photon, 새 이동 구간의 좌표는 OSRM에 전달돼요.</p><h3>지도 자료</h3><p class="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://project-osrm.org/">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap">지도 오류 제보</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a><br><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://esa-worldcover.org/">ESA WorldCover 2021 v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)<br>지형 및 수면 자료는 격자에 맞춰 단순화했습니다.</p>`);
-$('share').onclick=async()=>{
-  if(playing)return stop();
-  if(navigator.share&&mobile()){try{await navigator.share({title:document.title,url:shareUrl()});return}catch(e){if(e.name==='AbortError')return}}
-  copy(shareUrl(),'선택한 일정의 링크를 복사했어요')
-};
+$('guide').onclick=()=>dialog(`<div class="kicker">안동 겨울여행</div><h2>지도 보는 법</h2><p>모바일에서 아래 일정 카드를 왼쪽으로 밀면 다음 일정, 오른쪽으로 밀면 이전 일정이 열려요. P 표시가 보이면 주소 복사와 T맵 모두 주차장을 가리켜요.</p><p>일정이나 건물을 누르면 그 구간의 도로를 따라 이동해요. 선택된 핀을 한 번 더 누르면 장소 정보와 길안내가 열려요.</p><p>드래그로 지도를 옮기고 두 손가락이나 휠로 확대하세요. 회전 버튼으로 방향을 바꾸고 나침반으로 북쪽을 맞출 수 있어요.</p><p>검은색 Q5나 두 사람을 누르면 재생하거나 멈춰요. 재생 막대를 밀어 원하는 위치로 이동해요. 따라가기를 누르면 움직이는 차나 두 사람을 중심으로 지도가 확대돼요. 안동권은 서울과 고속도로 경유지를 화면 밖으로 두고, 하루 전체는 모든 구간을 보여 줘요.</p><p>주황 실선은 자동차, 분홍 점선은 도보, 보라색 긴 점선은 하회마을 셔틀의 예상 접근로예요. 자주색 점선은 경로를 불러오지 못한 구간의 직선 방향이에요. 파란 선은 같은 날 다른 구간입니다. 주차장부터는 보행로로 이어집니다.</p><p>좌표와 도로는 같은 지리 데이터로 그려요. 지형 높이는 과장했으며 나무와 일반 건물은 장식이에요. 장소 모형과 차량 크기, 재생 속도는 보기 좋게 조절했어요. 경로는 OSRM 예상치로 실제 T맵 안내, 셔틀 운행 및 현장 상황과 다를 수 있어요.</p><p>내 일정은 이 브라우저에 저장돼요. 공유 버튼에서 함께 편집 링크를 만들어 보내면 저장할 때마다 같은 링크의 일정이 바뀌어요. 공동 일정은 암호화해서 서버에 저장하고, 이 기기에 최근 링크와 마지막 일정을 보관해요. 복사본 링크에는 이후의 변경이 반영되지 않아요.</p><p> 직접 검색한 검색어는 Photon, 새 이동 구간의 좌표는 OSRM에 전달돼요.</p><h3>지도 자료</h3><p class="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://project-osrm.org/">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap">지도 오류 제보</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a><br><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://esa-worldcover.org/">ESA WorldCover 2021 v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)<br>지형 및 수면 자료는 격자에 맞춰 단순화했습니다.</p>`);
+$('share').onclick=()=>playing?stop():sharePanel();
 $('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
 document.addEventListener('keydown',e=>{
  if($('modal').open||$('planner').open||$('checkEdit').open)return;
@@ -378,19 +487,35 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.addEventListener('resize',()=>{if(!mobile())setList(false);if(mapMode)geoFit(false);else engine?.resize()});
 function edit(detail=false,substitute=null){
  stop();setList(false);
+ pending?.abort();pending=null;
  openEditor(day,pos,{detail,substitute,shared:!!sharedToken,
-  mine(){history.replaceState(null,'',location.pathname+location.search);location.reload()},
+  mine:goPrivate,
+  reload:()=>refreshRoom(true),
+  publish:room?async list=>{
+   try{accept(await room.write(list,version))}
+   catch(e){if(!e.conflict)syncStatus(false);throw e}
+  }:null,
   saved(d,i,stored){
-   sharedToken=stored?'':snapshot();engine?.refresh();selectDay(d,i,false);
+   if(!room)sharedToken=stored?'':snapshot();
+   engine?.refresh();selectDay(d,i,false);
+   if(room)return toast('공동 일정에 저장했어요.');
    toast(!stored?'브라우저 저장이 제한돼요. 공유 링크를 복사해 두세요.':days.flat().some(s=>s.estimated)?'저장했어요. 조회가 안 된 구간은 직선으로 표시돼요.':'저장했어요. 공유 링크에는 메모도 포함돼요.')
   }
  })
 }
 $('editPlan').onclick=()=>edit(false);
 if(warning)toast(warning);
-else if(sharedToken)toast('공유받은 일정이에요. 내 일정은 그대로예요.');
+else if(room)toast('함께 편집 중 · 저장하면 서로의 지도에 반영돼요.');
+else if(sharedToken&&!roomError)toast('공유받은 복사본이에요. 내 일정은 그대로예요.');
 window.addEventListener('hashchange',openSharedStop);
 openSharedStop();
+if(room)watchRoom();
+if(roomError){
+ dialog(`<div class="kicker">함께 편집</div><h2>공동 일정을 열지 못했어요</h2><p>${h(roomError)}</p>
+ <div class="pair"><button id="myPlan">내 일정으로</button><button class="primary" id="retryRoom">다시 시도</button></div>`);
+ $('myPlan').onclick=goPrivate;$('retryRoom').onclick=()=>location.reload();
+ $('modal').addEventListener('close',goPrivate,{once:true})
+}
 import('./scene.js?v=drive5').then(async({start3d})=>{
   engine=await start3d(api);$('loading').hidden=true;if(!mapMode)engine.show(day,pos,false,initialArea);
 }).catch(e=>{console.error(e);fail()});

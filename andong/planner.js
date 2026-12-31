@@ -1,4 +1,4 @@
-import {catalog,rows,describe,dateLabel,fresh,clean,order,build,persist,escape as h,refs,fuelStops} from './trip.js?v=early545';
+import {catalog,rows,describe,dateLabel,fresh,clean,order,prepare,persist,escape as h,refs,fuelStops} from './trip.js?v=together1';
 const $=id=>document.getElementById(id),ui=$('planner');
 const two=n=>String(n).padStart(2,'0');
 const fmt=n=>two(Math.floor(n/60))+':'+two(n%60);
@@ -170,6 +170,7 @@ function confirmEdit(text,action,yes){
  $('checkYes').onclick=()=>{d.close();action()};d.showModal()
 }
 function exit(){
+ if($('closePlan').disabled)return;
  if(controller){controller.abort();return}
  const leave=()=>{closeMap();ui.close()};
  if(start!==JSON.stringify(draft))confirmEdit('저장하지 않은 변경을 버리고 닫을까요?',leave,'버리고 닫기');else leave()
@@ -187,26 +188,47 @@ async function commit(){
   dateMove();if(!$('whenDate').value||!$('whenTime').value)throw Error('날짜와 시간을 입력해 주세요.');
   const invalid=draft.find(r=>r.key==='custom'&&(!r.pin.name.trim()||!Number.isFinite(r.pin.lat)||!Number.isFinite(r.pin.lng)));
   if(invalid){active=invalid;showForm();draw();throw Error('장소 이름을 쓰고 지도에서 위치를 골라 주세요.')}
-  clean(draft);
+  const plan=clean(draft);
   const d=distinct(draft).indexOf(active.date),i=draft.filter(r=>r.date===active.date).indexOf(active);
   const ctrl=controller=new AbortController();let n=0;
   ui.classList.add('saving');ui.querySelector('.editBody').inert=true;ui.querySelector('.saveRow').inert=true;$('revertMine').disabled=true;$('savePlan').disabled=true;$('savePlan').textContent='계산 중…';
   message('바뀐 구간의 이동 경로를 계산하고 있어요.');
-  await build(draft,ctrl.signal,()=>message('경로 확인 중  '+(++n)+' / '+draft.length+' · 닫기를 누르면 취소돼요.'));
-  closeMap();ui.close();options.saved(d,i,persist())
- }catch(e){message(e.name==='AbortError'?'저장을 취소했어요.':e.message,true)}
- finally{controller=null;ui.querySelector('.editBody').inert=false;ui.querySelector('.saveRow').inert=false;$('revertMine').disabled=false;ui.classList.remove('saving');$('savePlan').textContent='저장하고 지도 보기';$('savePlan').disabled=false}
+  const apply=await prepare(plan,ctrl.signal,()=>message('경로 확인 중  '+(++n)+' / '+draft.length+' · 닫기를 누르면 취소돼요.'));
+  if(options.publish){
+   $('closePlan').disabled=true;$('savePlan').textContent='저장 중…';
+   message('공동 일정에 저장하고 있어요.');
+   await options.publish(plan)
+  }
+  apply();closeMap();ui.close();options.saved(d,i,options.publish?true:persist())
+ }catch(e){
+  if(e.conflict)$('reloadPlan').hidden=false;
+  message(e.name==='AbortError'?'저장을 취소했어요.':e.message,true)
+ }
+ finally{controller=null;ui.querySelector('.editBody').inert=false;ui.querySelector('.saveRow').inert=false;$('revertMine').disabled=false;$('closePlan').disabled=false;ui.classList.remove('saving');$('savePlan').textContent=options.publish?'공동 일정 저장':'저장하고 지도 보기';$('savePlan').disabled=false}
 }
 export function openEditor(day,index,config){
  options=config;draft=copy(rows);active=draft.filter(r=>r.date===distinct(draft)[day])[index]||draft[0];
  undo=[];start=JSON.stringify(draft);
  $('revertMine').hidden=!config.shared;
+ $('reloadPlan').hidden=true;
+ $('edHeading').textContent=config.publish?'함께 편집':'일정 편집';
+ $('savePlan').textContent=config.publish?'공동 일정 저장':'저장하고 지도 보기';
  ui.showModal();showForm(Boolean(config.detail));draw();
- message(config.shared?'공유받은 일정입니다. 저장하면 이 브라우저의 내 일정이 바뀌어요.':'이 브라우저에 저장돼요. 공유 링크에는 장소와 메모도 포함돼요.')
+ message(config.publish?'저장하면 같은 링크를 연 사람에게도 반영돼요.':config.shared?'공유받은 복사본이에요. 저장하면 이 브라우저의 내 일정이 바뀌어요.':'이 브라우저에 저장돼요. 공유 메뉴에서 함께 편집할 수 있어요.')
  if(config.substitute)choosePlace(config.substitute);
 }
 ui.oncancel=e=>{e.preventDefault();exit()};
 $('closePlan').onclick=exit;$('savePlan').onclick=commit;
+$('reloadPlan').onclick=()=>{
+ if(controller)return;
+ confirmEdit('내가 저장하지 않은 변경을 버리고 최신 공동 일정을 열까요?',async()=>{
+  ui.inert=true;$('closePlan').disabled=true;
+  message('최신 일정을 불러오고 있어요.');
+  try{await options.reload();closeMap();ui.close()}
+  catch(e){message(e.message,true)}
+  finally{ui.inert=false;$('closePlan').disabled=false}
+ },'최신 일정 열기')
+};
 $('backList').onclick=()=>{dateMove();showForm(false);timeline(true)};
 $('agendaDays').onclick=e=>{
  const b=e.target.closest('[data-day]');if(!b)return;
