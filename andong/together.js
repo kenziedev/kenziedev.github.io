@@ -1,4 +1,4 @@
-import {clean} from './trip.js?v=together1';
+import {clean} from './trip.js?v=together2';
 
 const endpoint='https://tjjmnjljhdtflzmnvvtb.supabase.co/rest/v1/rpc/andong_sync_v1';
 const apikey='sb_publishable_JJpeZJ6-a3QNucBQMlBVug_ahSmSBs9';

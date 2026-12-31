@@ -1,4 +1,4 @@
-import {catalog,rows,describe,dateLabel,fresh,clean,order,prepare,persist,escape as h,refs,fuelStops} from './trip.js?v=together1';
+import {catalog,rows,describe,dateLabel,fresh,clean,order,prepare,persist,escape as h,refs,fuelStops} from './trip.js?v=together2';
 const $=id=>document.getElementById(id),ui=$('planner');
 const two=n=>String(n).padStart(2,'0');
 const fmt=n=>two(Math.floor(n/60))+':'+two(n%60);

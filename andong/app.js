@@ -1,6 +1,6 @@
-import {days,dates,tel,refs,isoDates,rows,build,prepare,fresh,localPlan,snapshot,decode,escape as h,isDefault,fuelStops} from './trip.js?v=together1';
-import {openEditor} from './planner.js?v=together1';
-import {connect,newToken,recent} from './together.js?v=together1';
+import {days,dates,tel,refs,isoDates,rows,build,prepare,fresh,localPlan,snapshot,decode,escape as h,isDefault,fuelStops} from './trip.js?v=together2';
+import {openEditor} from './planner.js?v=together2';
+import {connect,newToken,recent} from './together.js?v=together2';
 const $=id=>document.getElementById(id);
 const icons={
  cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
@@ -230,7 +230,9 @@ function details(help){
     ${!help&&s.note&&s.note!==s.info?'<p class="noteText">'+h(s.note)+'</p>':''}
     ${!help&&ref?'<a class="inline" href="'+ref[1]+'" target="_blank" rel="noopener noreferrer">'+ref[0]+' '+icon('external')+'</a>':''}
     ${!help?'<button id="editOne" class="inline">이 일정 편집</button>':''}
-    ${s.id==='hanji'&&!help?'<a class="inline" target="_blank" rel="noopener" href="https://andonghanji.com/board/bbs/write.php?bo_table=eventbo">한지 뜨기 예약 신청 '+icon('external')+'</a>':''}
+    ${s.id==='hanji'&&!help?`<div class="pair">
+      <a target="_blank" rel="noopener noreferrer" href="https://andonghanji.com/board/bbs/board.php?bo_table=eventbo&amp;year=${s.date.slice(0,4)}&amp;month=${Number(s.date.slice(5,7))}&amp;sc_no=">예약 현황 확인 ${icon('external')}</a>
+      <a target="_blank" rel="noopener noreferrer" href="https://andonghanji.com/board/bbs/write.php?bo_table=eventbo&amp;f_date=${s.date.replaceAll('-','')}">체험 신청 ${icon('external')}</a></div>`:''}
     ${!help&&phone?'<a class="inline" href="tel:'+phone+'">'+icon('phone')+phone+'</a>':''}
     ${!help&&fuelStops.includes(s.id)?'<div class="diesel"><b>경유 비교 · 12월 30일 조회</b><p>서울만남의광장 1,605원 또는 1,788원/L<br>용인 1,764원/L · 여주 1,756원/L</p><p>서울은 조회처마다 달라요. 출발 전 가격을 확인하세요. 서울이 1,605원이면 50L에 여주보다 7,550원 저렴해요.</p><button class="inline" id="swapFuel">'+(s.id==='mannam'?'여주 주유소로 변경':'서울만남의광장으로 변경')+' '+icon('next')+'</button></div>':''}
     <div class="routeInfo"><small>${!pos&&!useNextStop()?'선택한 장소':h(start)+' → '+h(target.label)}</small><strong>${leg(target)}</strong>
